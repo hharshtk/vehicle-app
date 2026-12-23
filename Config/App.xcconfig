@@ -1,0 +1,10 @@
+// The owner's values go here and nowhere else.
+APP_NAME = [APP_NAME]
+// [BUNDLE_ID]: an identifier cannot contain brackets, so this stands in until the owner chooses one.
+BUNDLE_ID = com.example.vehicleapp
+DEVELOPMENT_TEAM =
+
+PRODUCT_BUNDLE_IDENTIFIER = $(BUNDLE_ID)
+INFOPLIST_KEY_CFBundleDisplayName = $(APP_NAME)
+MARKETING_VERSION = 0.1
+CURRENT_PROJECT_VERSION = 1

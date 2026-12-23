@@ -149,8 +149,8 @@ I follow the brief's order. Each milestone ends with tests, light and dark scree
 
 | Milestone | Notes | What I need from you |
 | --- | --- | --- |
-| 1. Foundation | Adds the sync trial from section 3 | Decisions 1–6; team ID for the trial |
-| 2. First fill-up | The tank level is static until milestone 5 | Decisions 7–9; bundle ID to install on your iPhone |
+| 1. Foundation | **Built 23 December 2026**, see [the report](docs/reports/milestone-1.md). The sync trial is still open | Team ID for the trial |
+| 2. First fill-up | Starts Garage3D with the 2D vehicles. The tank level is static until milestone 5 | Bundle ID to install on your iPhone; the iOS 26 simulator download |
 | 3. Costs and due dates | Region-based document names: PUC, MOT, smog check | |
 | 4. Stats | CSV for spreadsheets. JSON import as well as export, so a backup can be restored in full | Sample exports from fuel apps you want to support |
 | 5. Motion | Simulators cannot measure real frame rates | An iPhone 11 and a ProMotion iPhone |

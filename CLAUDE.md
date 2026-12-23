@@ -16,6 +16,14 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 6. Build nothing from the brief's "Later" column, and do not block it either.
 7. Ask the owner for: app name, bundle ID, team ID, prices, 3D and illustration assets, translations, policy and support URLs. Until then use `[APP_NAME]` and `[BUNDLE_ID]`.
 
+## Commands
+
+- `scripts/test.sh` runs every package's tests at the same time, on the Mac. A few seconds.
+- `scripts/build.sh [Debug|Release]` builds the app for the simulator. Run one at a time: they share a build folder. Release treats warnings as errors.
+- `scripts/screenshots.sh <folder>` takes light, dark and largest-text screenshots. `SIMULATOR="iPhone Duo"` picks another device. Leave simulators the owner has running alone.
+- Logs go to `build/`, which git ignores.
+- The app name, bundle ID and team ID live only in `Config/App.xcconfig`.
+
 ## Toolchain
 
 - `xcode-select` points at the Command Line Tools. Use `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` in commands. Do not change the system setting.
@@ -37,6 +45,9 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 - Money is integer minor units plus an ISO 4217 code, with 0, 2 or 3 decimals. Never add different currencies. Unit prices are `Decimal` with at least 3 decimals. No floating point for stored values.
 - Every record has a UUID, `createdAt`, `updatedAt` and `deletedAt`. The JSON export is always complete.
 - Sync limits: no unique constraints except the primary key, no compound keys, foreign keys use only CASCADE, SET NULL or SET DEFAULT, new columns are optional or `NOT NULL ON CONFLICT REPLACE DEFAULT …`, and nothing is renamed or removed after release.
+- Never edit a migration that has shipped; add a new one. `SchemaTests` checks the sync rules. Tests that build a `SyncEngine` need a database file, because in-memory databases share one bookkeeping database.
+- `OdometerReading` stores only manual readings and odometer replacements. Other readings stay on their entry, and `OdometerTimeline` joins them.
+- `PaymentRecord` IDs are derived from the payment and period. Do not make them random.
 - SQLiteData erases local data on iCloud sign-out unless a `SyncEngineDelegate` overrides it. Always override it.
 - Odometer readings rise with their dates. On a conflict, explain it and offer "Fix the reading" or "Odometer was replaced".
 - Delete shows Undo for 5 seconds. Deleting a vehicle asks first and suggests archiving.
@@ -44,13 +55,15 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 
 ## Calculations
 
-1. Mileage is measured only between two full fills. Fuel = every fill after the first full one, up to and including the second.
+Screens ask `VehicleAnalysis` in `VehicleCore` for every figure.
+
+1. Mileage is measured only between two full fills. For electric vehicles "full" means charged to the owner's usual level. Fuel = every fill after the first full one, up to and including the second.
 2. Partial fills add to the open segment and never give a figure themselves.
 3. `missedPrevious` cancels the mileage of its segment. If that entry is full, a new segment starts there.
 4. Average = total distance ÷ total fuel over valid segments. Never average the individual figures.
 5. Before the second full fill, say one more full tank is needed. Never show 0 or a guess.
 6. Two energy sources: show energy cost per km and total spend, not mileage per fuel.
-7. Fuel cost per km uses valid segments only. Running cost per km = all spending in the period ÷ its distance.
+7. Fuel cost per km uses valid segments only. Running cost per km = all spending in the period ÷ its distance, leaving out the first fill of each fuel. Only the vehicle's own currency counts; the rest is listed as excluded. Odometer values at month boundaries are estimated between readings, never past the last one.
 8. Fill entry: any two of quantity, price and total. The last two edited win; mark the third as calculated.
 9. Daily distance uses readings from the past 90 days that are at least 14 days apart. Otherwise use expected monthly distance ÷ 30.4.
 10. Service is due at the earlier of date or distance. Label every predicted date "estimated".
