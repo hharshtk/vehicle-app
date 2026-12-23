@@ -1,0 +1,91 @@
+# Vehicle app: rules for every session
+
+iPhone app that tracks fuel, mileage, services, documents and recurring payments for any vehicle.
+Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision is unclear, choose what keeps that promise.
+
+- `docs/SPEC.md` is the owner's full brief, word for word. Read the relevant section before working on an area. Do not edit it.
+- `PLAN.md` holds the structure, decisions and milestones. The owner approved it on 23 December 2026 with every recommendation in section 1, so those are settled. Where they differ from the brief, PLAN.md wins.
+
+## How to work
+
+1. One milestone at a time, in the order in the brief. After each: run the tests, take light and dark simulator screenshots, commit, write a short report (built, tested, not tested, differences from the brief), then stop for review.
+2. Check every Apple API against current documentation or the installed SDK before using it. If one is missing or changed, say so and use the closest supported one. Never invent an API.
+3. Write calculation tests before calculation code.
+4. No placeholder features. A button that does nothing does not ship.
+5. No third-party package beyond those in the brief's Stack section without asking.
+6. Build nothing from the brief's "Later" column, and do not block it either.
+7. Ask the owner for: app name, bundle ID, team ID, prices, 3D and illustration assets, translations, policy and support URLs. Until then use `[APP_NAME]` and `[BUNDLE_ID]`.
+
+## Toolchain
+
+- `xcode-select` points at the Command Line Tools. Use `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` in commands. Do not change the system setting.
+- iOS 27 SDK, minimum iOS 26, Swift 6 language mode with strict concurrency.
+- Command-line builds with SQLiteData need `-skipMacroValidation`. Do not override `IPHONEOS_DEPLOYMENT_TARGET` on the command line: it applies to dependencies too and breaks swift-perception.
+- For quick simulator builds, build arm64 only and reuse derived data. Run independent test suites in parallel.
+
+## Architecture
+
+- `VehicleCore`: models, units, all calculations. Foundation only; never import SwiftUI, UIKit or another Apple UI framework.
+- `VehicleData`: database, migrations, sync, import and export. The only module that imports SQLiteData.
+- `DesignSystem`, `Garage3D` (behind `VehicleStage`, with a 2D fallback), `Features` (one folder per screen). App and widget targets are thin shells.
+- Views never calculate mileage or cost. Use `@Observable` view models. Inject clock, locale and calendar.
+- No database work on the main thread. No Lottie, no SceneKit. Rive only if the owner supplies `.riv` files.
+
+## Data
+
+- Keep what the user typed (value and unit) plus a canonical value: km, litres, kg for CNG, kWh. Never show a converted value in place of the typed one.
+- Money is integer minor units plus an ISO 4217 code, with 0, 2 or 3 decimals. Never add different currencies. Unit prices are `Decimal` with at least 3 decimals. No floating point for stored values.
+- Every record has a UUID, `createdAt`, `updatedAt` and `deletedAt`. The JSON export is always complete.
+- Sync limits: no unique constraints except the primary key, no compound keys, foreign keys use only CASCADE, SET NULL or SET DEFAULT, new columns are optional or `NOT NULL ON CONFLICT REPLACE DEFAULT …`, and nothing is renamed or removed after release.
+- SQLiteData erases local data on iCloud sign-out unless a `SyncEngineDelegate` overrides it. Always override it.
+- Odometer readings rise with their dates. On a conflict, explain it and offer "Fix the reading" or "Odometer was replaced".
+- Delete shows Undo for 5 seconds. Deleting a vehicle asks first and suggests archiving.
+- Document numbers are masked on screen and never appear in notifications, widgets or logs.
+
+## Calculations
+
+1. Mileage is measured only between two full fills. Fuel = every fill after the first full one, up to and including the second.
+2. Partial fills add to the open segment and never give a figure themselves.
+3. `missedPrevious` cancels the mileage of its segment. If that entry is full, a new segment starts there.
+4. Average = total distance ÷ total fuel over valid segments. Never average the individual figures.
+5. Before the second full fill, say one more full tank is needed. Never show 0 or a guess.
+6. Two energy sources: show energy cost per km and total spend, not mileage per fuel.
+7. Fuel cost per km uses valid segments only. Running cost per km = all spending in the period ÷ its distance.
+8. Fill entry: any two of quantity, price and total. The last two edited win; mark the third as calculated.
+9. Daily distance uses readings from the past 90 days that are at least 14 days apart. Otherwise use expected monthly distance ÷ 30.4.
+10. Service is due at the earlier of date or distance. Label every predicted date "estimated".
+11. Recurring dates clamp to short months, then return to the anchor day.
+12. L/100 km is better when lower. Trends, arrows and "best tank" must respect that.
+
+The required test cases are in the brief under "Calculation rules". All of them must stay green.
+
+## Design and motion
+
+- The vehicle is the interface; its paint colour is the accent, adjusted to 4.5:1 against the card. White, black and silver vehicles use the text colour. Colour values are in the brief.
+- One hero per screen. Numbers first. Playful after a task, calm during it.
+- System navigation, sheets and Liquid Glass bars. No glass on content cards, no decorative gradients.
+- System font and Dynamic Type styles only, no fixed sizes. Large numbers: expanded width, semibold, monospaced digits.
+- Spacing 4, 8, 12, 16, 24, 32. Radius 20 for cards, 12 for controls. Touch targets at least 44 × 44 pt. No hard-coded screen widths.
+- Motion tokens: `tap` snappy 0.20 s, `move` smooth 0.35 s, `play` bouncy 0.50 s (rewards only), `count` ease-out 0.60 s.
+- Every animation can be interrupted, never blocks input and has a Reduce Motion version. Do not animate blur, or layout on large lists. Stop continuous drawing in the background, under a sheet or in Low Power Mode.
+- Never use colour or animation alone to carry information.
+- Every screen has loading, empty, error and long-text states.
+
+## Words, languages and accessibility
+
+- Short and friendly, with real numbers: "Insurance ends in 12 days". No guilt or fake urgency. Buttons match results: Save fill-up, then "Fill-up saved".
+- All text goes in String Catalogs with plural rules and translator comments. Allow 40% longer text and right-to-left layout. Use system formatters and accept comma or point as the decimal separator.
+- Every flow works with VoiceOver, the largest Dynamic Type size, Reduce Motion, Increase Contrast and Reduce Transparency.
+
+## Privacy and payments
+
+- No account, ads, analytics or tracking. Receipts are scanned on the device.
+- Ask for a permission only at the moment of use. The app works fully without notifications, camera or location.
+- Logging, reminders and export are never locked behind Pro. When Pro ends, nothing is deleted and everything stays readable and exportable.
+- Always show StoreKit's localised price. No paywall on first launch.
+- No maker names, logos or real car shapes in bundled content. Do not download car models.
+
+## Quality bar
+
+- Usable in under 1 second with 10 vehicles and 5,000 entries. No crashes, no compiler warnings.
+- 120 fps on ProMotion iPhones and a steady 60 fps on iPhone 11, measured with Instruments on a device.
