@@ -1,0 +1,176 @@
+import Foundation
+import Testing
+import VehicleCore
+@testable import VehicleData
+
+@Suite("Backup")
+struct BackupTests {
+  private let clock = TestClock()
+  private let photo = AttachmentFile(file: Data((0..<2_000).map { UInt8($0 % 251) }), thumbnail: Data([1, 2, 3]))
+
+  private func store() throws -> SQLiteGarageStore { try .inMemory(now: clock.now) }
+
+  /// One record of every kind, with values that are easy to get wrong.
+  private func everything() -> (records: [any VehicleRecord], photo: VehicleCore.Attachment) {
+    let vehicle = car()
+    var archived = car(currency: "KWD")
+    archived.archivedAt = start.addingTimeInterval(0.123)
+    let first = fill(vehicle, day: 1, odometer: 6_500)
+    let second = fill(vehicle, day: 9.437, odometer: d("6801.4"), liters: d("28.123456789"))
+    let category = CustomCategory(name: "Loan \"home\", 5%\nnew line", symbol: "banknote")
+    let service = Expense(
+      vehicleID: vehicle.id, moment: moment(4), category: .service, title: "Service", amount: Money(d("4000.50"), "INR"), odometer: .km(10_700))
+    let loan = Expense(vehicleID: vehicle.id, moment: moment(5), category: .custom(category.id), title: "", amount: Money(d("1.234"), "KWD"))
+    let plan = ServicePlan(
+      vehicleID: vehicle.id, item: .oil, everyDistance: .km(10_000), startedOn: CalendarDate("2026-01-01")!, startedAt: Distance(6_214, .miles))
+    let payment = RecurringPayment(
+      vehicleID: vehicle.id, payee: "Ravi", category: .cleaning, amount: Money(500, "INR"),
+      rule: RecurrenceRule(frequency: .monthly, start: CalendarDate("2026-01-31")!, anchorDay: 31))
+    let period = payment.nextOpenPeriod([])!
+    let paid = payment.pay(period, at: moment(30))
+    let document = VehicleDocument(vehicleID: vehicle.id, type: .insurance, number: "PN-1", expiresOn: CalendarDate("2027-01-05"), reminderDays: [60, 1])
+    let picture = Attachment(ownerType: .document, ownerID: document.id, fileName: "a.jpg", contentType: "image/jpeg", byteCount: 2_000)
+    return (
+      [
+        vehicle, archived, first, second, category, service, loan, plan,
+        ServiceRecordItem(expenseID: service.id, planID: plan.id, item: .custom, customName: "Wipers"),
+        OdometerReading(vehicleID: vehicle.id, moment: moment(2), kind: .manual(Distance(d("6600.5"), .miles))),
+        OdometerReading(vehicleID: vehicle.id, moment: moment(12), kind: .replacement(oldFinal: Distance(6_900, .miles), newStart: .km(5))),
+        payment, paid.record, paid.expense!, document,
+      ], picture
+    )
+  }
+
+  private func filled() async throws -> SQLiteGarageStore {
+    let store = try store()
+    let (records, picture) = everything()
+    try await store.save(records)
+    try await store.save(picture, file: photo)
+    return store
+  }
+
+  private func backup(of store: SQLiteGarageStore) async throws -> Data {
+    let url = FileManager.default.temporaryDirectory.appending(path: "backup-\(UUID()).json")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try await store.writeBackup(to: url)
+    return try Data(contentsOf: url)
+  }
+
+  @Test func aFreshInstallGetsEverythingBack() async throws {
+    let old = try await filled()
+    let backup = try GarageBackup(await backup(of: old))
+    let new = try store()
+    try await new.restore(backup)
+
+    let before = try await old.contents()
+    let after = try await new.contents()
+    #expect(before.histories.count == 2)
+    #expect(after.histories == before.histories)
+    #expect(after.documents == before.documents)
+    #expect(after.payments == before.payments)
+    #expect(after.paymentRecords == before.paymentRecords)
+    #expect(after.categories == before.categories)
+    #expect(after.attachments == before.attachments)
+    let picture = try #require(after.attachments.first)
+    let file = try await new.file(of: picture.id)
+    #expect(file == photo)
+  }
+
+  @Test func theTotalsAreIdentical() async throws {
+    let old = try await filled()
+    let new = try store()
+    try await new.restore(GarageBackup(await backup(of: old)))
+    for (before, after) in zip(try await old.contents().histories, try await new.contents().histories) {
+      let (a, b) = (VehicleAnalysis(before), VehicleAnalysis(after))
+      #expect(a.spend() == b.spend())
+      #expect(a.runningCost() == b.runningCost())
+      #expect(a.energyCost() == b.energyCost())
+      #expect(a.mileage.average == b.mileage.average)
+      #expect(a.kilometers(in: nil) == b.kilometers(in: nil))
+    }
+  }
+
+  @Test func restoringTwiceAddsNothing() async throws {
+    let store = try await filled()
+    let backup = try GarageBackup(await backup(of: store))
+    let before = try await store.contents()
+    try await store.restore(backup)
+    try await store.restore(backup)
+    let after = try await store.contents()
+    let counts = [before, after].map { contents in contents.histories.map { $0.energyEntries.count } }
+    #expect(counts[0] == counts[1])
+    #expect(after.paymentRecords.count == before.paymentRecords.count)
+    #expect(after.attachments.count == 1)
+  }
+
+  @Test func whatWasDeletedComesBackAndWhatIsNewStays() async throws {
+    let store = try await filled()
+    let backup = try GarageBackup(await backup(of: store))
+    let vehicle = try #require(try await store.vehicles().first { $0.archivedAt == nil })
+    clock.advance(3_600)
+    let newer = fill(vehicle, day: 40, odometer: 1_000)
+    try await store.save([newer])
+    let deleted = try #require(try await store.history(of: vehicle.id)?.energyEntries.first)
+    try await store.delete([deleted])
+
+    try await store.restore(backup)
+    let entries = try await store.history(of: vehicle.id)?.energyEntries.map(\.id) ?? []
+    #expect(entries.contains(deleted.id))
+    #expect(entries.contains(newer.id))
+  }
+
+  /// A round trip through text must not move a time or lose a digit.
+  @Test func numbersAndTimesAreExact() async throws {
+    let old = try store()
+    let vehicle = car()
+    var entries: [EnergyEntry] = []
+    for index in 0..<1_000 {
+      var entry = fill(vehicle, odometer: Decimal(7_000 + index), liters: d("1.\(index)00000000\(index % 9 + 1)"))
+      entry.moment.date = Date(timeIntervalSince1970: 1_767_225_600 + Double(index) + Double(index) / 1000)
+      entries.append(entry)
+    }
+    try await old.save([vehicle] + entries)
+    let new = try store()
+    try await new.restore(GarageBackup(await backup(of: old)))
+    let before = try #require(try await old.history(of: vehicle.id))
+    let after = try #require(try await new.history(of: vehicle.id))
+    #expect(after == before)
+    let (typed, stored) = (entries.map { $0.quantity }, after.energyEntries.map { $0.quantity })
+    #expect(stored == typed)
+  }
+
+  @Test func itIsOneReadableFile() async throws {
+    let data = try await backup(of: filled())
+    let object = try JSONSerialization.jsonObject(with: data)
+    let json = try #require(object as? [String: Any])
+    let version = json["version"] as? Int
+    #expect(version == 1)
+    let counts = ["vehicles", "energyEntries", "files"].map { name in (json[name] as? [Any] ?? []).count }
+    #expect(counts == [2, 2, 1])
+    let readings = try #require(json["odometerReadings"] as? [[String: Any]])
+    let kinds = readings.map { reading in (reading["kind"] as? [String: Any] ?? [:]).keys.sorted() }
+    #expect(Set(kinds) == [["reading"], ["newStart", "oldFinal"]])
+  }
+
+  @Test(arguments: ["", "hello", "{}", "[]", #"{"format":"other","version":1}"#])
+  func anotherFileIsRefused(_ text: String) {
+    #expect(throws: GarageBackup.ReadError.notABackup) { try GarageBackup(Data(text.utf8)) }
+  }
+
+  @Test func aBackupOfANewerAppSaysSo() async throws {
+    let data = try await backup(of: filled())
+    let newer = String(decoding: data, as: UTF8.self).replacing(#""version":1"#, with: #""version":2"#)
+    #expect(throws: GarageBackup.ReadError.newerVersion) { try GarageBackup(Data(newer.utf8)) }
+  }
+
+  @Test func aBackupWithABrokenLinkChangesNothing() async throws {
+    let old = try await filled()
+    var changed = try GarageBackup(await backup(of: old))
+    changed.records.removeAll { $0 is Vehicle }
+    let broken = changed
+    let new = try store()
+    await #expect(throws: (any Error).self) { try await new.restore(broken) }
+    let contents = try await new.contents()
+    #expect(contents.categories.isEmpty)
+  }
+}
