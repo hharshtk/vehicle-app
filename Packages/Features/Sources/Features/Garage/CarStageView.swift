@@ -17,7 +17,9 @@ struct CarStageView: View {
   /// 0 is off, 1 is full beam.
   var headlights = 0.0
   var active = true
-  var collapsesOnScroll = false
+  /// Garage draws the light behind the vehicle itself, because it moves with it.
+  var hasBackdrop = true
+  var touch = StageTouch.page
   /// The vehicle rolls in when it first appears.
   var arrives = false
   /// For screens with buttons that turn the vehicle.
@@ -31,13 +33,16 @@ struct CarStageView: View {
     GeometryReader { proxy in
       let size = proxy.size
       ZStack {
-        StageBackdrop(StageColors(paint: look.paint), floor: size.height * 0.28)
-          .animation(Motion.count.animation(reduceMotion: reduceMotion), value: look.paint)
+        if hasBackdrop {
+          StageBackdrop(StageColors(paint: look.paint), floor: size.height * 0.28)
+            .animation(Motion.count.animation(reduceMotion: reduceMotion), value: look.paint)
+        }
         ZStack {
           if hasModel {
             ModelStage(look, headlights: headlights, control: control)
               .running(active && isVisible && scenePhase == .active)
               .arriving(arrives)
+              .touch(touch)
               .onTap(onTap)
               .onPlateTap(onPlateTap)
           }
@@ -50,12 +55,6 @@ struct CarStageView: View {
         }
         .animation(.easeInOut(duration: Motion.tap.duration), value: control.isReady)
         .frame(width: size.width, height: size.height)
-        .visualEffect { [reduceMotion, collapsesOnScroll] content, geometry in
-          let offset = max(0, -geometry.frame(in: .scrollView).minY)
-          let progress = reduceMotion || !collapsesOnScroll ? 0 : min(1, offset / max(geometry.size.height, 1))
-          return content.scaleEffect(1 - 0.25 * progress)
-            .offset(y: geometry.size.height * progress * 0.14)
-        }
       }
       .frame(width: size.width, height: size.height)
       .clipped()

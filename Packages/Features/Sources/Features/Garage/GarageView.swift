@@ -1,4 +1,5 @@
 import DesignSystem
+import Garage3D
 import SwiftUI
 import VehicleCore
 
@@ -36,32 +37,112 @@ private struct VehicleMenu: View {
   }
 }
 
+/// The figures with the vehicle beside them. A tap brings the vehicle forward, and everything else makes room.
 private struct GarageContent: View {
+  @Environment(GarageModel.self) private var model
   @Environment(Router.self) private var router
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.dynamicTypeSize) private var typeSize
+  @State private var control = StageControl()
+  @State private var isExploring = false
+  /// A vehicle that was just added is still where setup left it, large and in the middle.
+  @State private var isArriving = false
+  /// With Reduce Motion the vehicle fades out and in again instead of moving.
+  @State private var isSwapping = false
+  @State private var scroll = ScrollPosition(edge: .top)
   let snapshot: VehicleSnapshot
 
+  private var isForward: Bool { isExploring || isArriving }
+
   var body: some View {
-    ScrollView {
-      VStack(spacing: 0) {
-        StageView(snapshot: snapshot)
-        VStack(spacing: Spacing.l) {
-          VStack(spacing: Spacing.xxs) {
-            MileageCard(snapshot: snapshot)
-            OdometerRow(snapshot: snapshot)
-          }
-          if !snapshot.log.isEmpty || snapshot.nextDue != nil { GarageSummary(snapshot: snapshot) }
-          if !snapshot.log.isEmpty { recent }
+    GeometryReader { proxy in
+      let placement = StagePlacement(page: proxy.size, isStacked: typeSize.isAccessibilitySize, isDrawn: !ModelStage.canShow(snapshot.vehicle.bodyType))
+      ScrollView {
+        VStack(spacing: Spacing.xl) {
+          figures(placement)
+          if !snapshot.log.isEmpty { recent.modifier(MakesRoom(isAway: isForward)) }
         }
         .monospacedDigit()
         .padding(.horizontal, Spacing.margin)
         .padding(.bottom, Spacing.xl)
-        .frame(maxWidth: 640)
+        .frame(maxWidth: StagePlacement.contentWidth)
+        .frame(maxWidth: .infinity)
         .animation(Motion.move.animation(reduceMotion: reduceMotion), value: snapshot.id)
       }
+      .scrollIndicators(.hidden)
+      .scrollPosition($scroll)
+      .scrollDisabled(isForward)
     }
-    .scrollIndicators(.hidden)
+    .overlay(alignment: .bottom) {
+      if isExploring {
+        StageControls(vehicle: snapshot.vehicle, control: control) {
+          router.sheet = .plate(snapshot.id)
+        } openDetails: {
+          router.sheet = .vehicle(snapshot.id)
+        }
+        .padding(.horizontal, Spacing.margin)
+        .padding(.bottom, Spacing.xs)
+        .transition(.opacity)
+      }
+    }
     .background(Palette.canvas.color.ignoresSafeArea())
+    .toolbar {
+      if isExploring {
+        ToolbarItem(placement: .topBarLeading) {
+          Button("Back to the overview", systemImage: "arrow.down.right.and.arrow.up.left") { bringForward(false) }
+        }
+      }
+    }
+    .haptic(.stage, trigger: isExploring)
+    .onChange(of: snapshot.id, initial: true) { isArriving = model.lights.level > 0 }
+    // The headlights go off once the garage has settled, because an animation that starts with the first layout would
+    // move everything in it. Then the vehicle takes its place beside the figures.
+    .task(id: snapshot.id) {
+      guard isArriving else { return }
+      try? await Task.sleep(for: .seconds(Motion.count.duration))
+      model.lights.turnOff()
+      withAnimation(Motion.stage.animation(reduceMotion: reduceMotion)) { isArriving = false }
+    }
+    #if DEBUG
+      .onAppear { if UserDefaults.standard.bool(forKey: "explore") { isExploring = true } }
+    #endif
+  }
+
+  private func figures(_ placement: StagePlacement) -> some View {
+    VStack(alignment: .leading, spacing: Spacing.l) {
+      if placement.isStacked { Color.clear.frame(height: placement.slot) }
+      MileageCard(snapshot: snapshot)
+      OdometerRow(snapshot: snapshot)
+      if !snapshot.log.isEmpty || snapshot.nextDue != nil { GarageSummary(snapshot: snapshot) }
+    }
+    .frame(width: placement.isStacked ? nil : placement.half - Spacing.margin, alignment: .leading)
+    .frame(maxWidth: .infinity, minHeight: placement.isStacked ? nil : min(placement.half * 1.3, placement.size.height), alignment: .topLeading)
+    .padding(.top, Spacing.m)
+    .modifier(MakesRoom(isAway: isForward))
+    .background(alignment: isForward || placement.isStacked ? .top : .center) {
+      StageView(
+        snapshot: snapshot, placement: placement, isForward: isForward, control: control,
+        explore: { bringForward(true) }, leave: { bringForward(false) }
+      )
+      .opacity(isSwapping ? 0 : 1)
+    }
+  }
+
+  private func bringForward(_ forward: Bool) {
+    guard forward != isExploring, !isSwapping else { return }
+    if !forward { control.reset() }
+    let animation = Motion.stage.animation(reduceMotion: reduceMotion)
+    guard reduceMotion else {
+      return withAnimation(animation) {
+        isExploring = forward
+        if forward { scroll.scrollTo(edge: .top) }
+      }
+    }
+    withAnimation(animation) { isSwapping = true } completion: {
+      isExploring = forward
+      if forward { scroll.scrollTo(edge: .top) }
+      withAnimation(animation) { isSwapping = false }
+    }
   }
 
   private var recent: some View {
@@ -90,6 +171,19 @@ private struct GarageContent: View {
   }
 }
 
+/// Fades out quickly while the vehicle comes forward, and returns once it is on its way back.
+private struct MakesRoom: ViewModifier {
+  let isAway: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .opacity(isAway ? 0 : 1)
+      .animation(isAway ? .easeOut(duration: Motion.tap.duration) : .easeIn(duration: Motion.move.duration).delay(0.15), value: isAway)
+      .allowsHitTesting(!isAway)
+      .accessibilityHidden(isAway)
+  }
+}
+
 private struct NoVehicleInUse: View {
   @Environment(Router.self) private var router
 
@@ -105,31 +199,46 @@ private struct NoVehicleInUse: View {
   }
 }
 
+/// A small title with its value below. The whole of it is one button.
+private struct Figure<Value: View>: View {
+  let title: LocalizedStringKey
+  let action: () -> Void
+  @ViewBuilder let value: Value
+
+  var body: some View {
+    Button(action: action) {
+      VStack(alignment: .leading, spacing: Spacing.xxs) {
+        Text(title).font(.footnote).foregroundStyle(Palette.textSecondary.color)
+        value
+      }
+      .multilineTextAlignment(.leading)
+      .frame(maxWidth: .infinity, minHeight: minimumTouchTarget, alignment: .leading)
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+  }
+}
+
 private struct OdometerRow: View {
   @Environment(GarageModel.self) private var model
   @Environment(Router.self) private var router
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.dynamicTypeSize) private var typeSize
   let snapshot: VehicleSnapshot
 
   var body: some View {
-    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Spacing.xxs)) : AnyLayout(HStackLayout(spacing: Spacing.xs))
     let unit = snapshot.vehicle.distanceUnit
     let reading = snapshot.analysis.odometer ?? snapshot.vehicle.startingOdometer
     let value = model.format.number(reading.value(in: unit).rounded(0, .down)) + "\u{00A0}" + unit.symbol
-    Button { router.sheet = .add(.odometer) } label: {
-      layout {
-        Text("Odometer")
+    Figure(title: "Odometer") { router.sheet = .add(.odometer) } value: {
+      HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
         Text(value)
+          .font(.title3.weight(.medium))
           .foregroundStyle(Palette.textPrimary.color)
-          .fontWeight(.medium)
           .contentTransition(reduceMotion ? .opacity : .numericText())
           .animation(Motion.count.animation(reduceMotion: reduceMotion), value: value)
-        Image(systemName: "pencil").font(.body)
+        Image(systemName: "pencil").font(.footnote).foregroundStyle(Palette.textSecondary.color)
       }
-      .font(.subheadline)
     }
-    .buttonStyle(.quiet(Palette.textSecondary))
     .accessibilityLabel("Update odometer")
     .accessibilityValue(value)
   }
@@ -138,55 +247,30 @@ private struct OdometerRow: View {
 private struct GarageSummary: View {
   @Environment(GarageModel.self) private var model
   @Environment(Router.self) private var router
-  @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let snapshot: VehicleSnapshot
 
   var body: some View {
-    let stacked = typeSize.isAccessibilitySize
-    let layout = stacked ? AnyLayout(VStackLayout(spacing: Spacing.m)) : AnyLayout(HStackLayout(spacing: Spacing.margin))
-    layout {
-      Button { router.tab = .log } label: {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-          Label("Spent this month", systemImage: "creditcard")
-          let spent = model.format.money(snapshot.monthSpend, main: snapshot.vehicle.currency)
-          Text(spent)
-            .font(.cardNumber)
-            .foregroundStyle(Palette.textPrimary.color)
-            .minimumScaleFactor(0.75)
-            .contentTransition(reduceMotion ? .opacity : .numericText())
-            .animation(Motion.count.animation(reduceMotion: reduceMotion), value: spent)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .contentShape(.rect)
-      }
-      Palette.hairline.frame(width: stacked ? nil : 1, height: stacked ? 1 : nil)
-      Button { router.tab = .due } label: {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-          Label("Next due", systemImage: "calendar")
-          if let item = snapshot.nextDue {
-            let text = DueText(item, model)
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-              Text(text.title).font(.headline).foregroundStyle(Palette.textPrimary.color)
-              Text(text.when)
-                .foregroundStyle(item.urgency == .overdue ? Palette.critical.color :
-                  item.urgency == .week ? Palette.warning.color : Palette.textSecondary.color)
-            }
-          } else {
-            Text("Nothing due").font(.headline).foregroundStyle(Palette.textPrimary.color)
-          }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .contentShape(.rect)
+    Figure(title: "Spent this month") { router.tab = .log } value: {
+      let spent = model.format.money(snapshot.monthSpend, main: snapshot.vehicle.currency)
+      Text(spent)
+        .font(.title3.weight(.medium))
+        .foregroundStyle(Palette.textPrimary.color)
+        .minimumScaleFactor(0.75)
+        .contentTransition(reduceMotion ? .opacity : .numericText())
+        .animation(Motion.count.animation(reduceMotion: reduceMotion), value: spent)
+    }
+    Figure(title: "Next due") { router.tab = .due } value: {
+      if let item = snapshot.nextDue {
+        let text = DueText(item, model)
+        Text(text.title).font(.title3.weight(.medium)).foregroundStyle(Palette.textPrimary.color)
+        Text(text.when)
+          .font(.footnote)
+          .foregroundStyle(item.urgency == .overdue ? Palette.critical.color :
+            item.urgency == .week ? Palette.warning.color : Palette.textSecondary.color)
+      } else {
+        Text("Nothing due").font(.title3.weight(.medium)).foregroundStyle(Palette.textPrimary.color)
       }
     }
-    .font(.footnote)
-    .labelIconToTitleSpacing(Spacing.xs)
-    .foregroundStyle(Palette.textSecondary.color)
-    .buttonStyle(.plain)
-    .fixedSize(horizontal: false, vertical: true)
-    .padding(.vertical, Spacing.margin)
-    .overlay(alignment: .top) { Palette.hairline.frame(height: 1) }
-    .overlay(alignment: .bottom) { Palette.hairline.frame(height: 1) }
   }
 }

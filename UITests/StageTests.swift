@@ -19,7 +19,8 @@ final class StageTests: XCTestCase {
   private let start = "Seen from the front right"
 
   private func keepScreenshot(_ name: String) {
-    let attachment = XCTAttachment(screenshot: app.screenshot())
+    // The app's own screenshot is cut off in landscape.
+    let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     attachment.name = name
     attachment.lifetime = .keepAlways
     add(attachment)
@@ -34,8 +35,87 @@ final class StageTests: XCTestCase {
     stage.coordinate(withNormalizedOffset: from).press(forDuration: 0.05, thenDragTo: stage.coordinate(withNormalizedOffset: to))
   }
 
+  private var back: XCUIElement { app.buttons["Back to the overview"].firstMatch }
+
+  private func bringForward() {
+    stage.tap()
+    XCTAssertTrue(back.waitForExistence(timeout: 5), "A tap brings the vehicle forward")
+    sleep(1)
+  }
+
+  func testATapBringsTheVehicleForwardAndTheButtonPutsItBack() throws {
+    let place = stage.frame
+    let odometer = app.buttons["Update odometer"].firstMatch
+    XCTAssertTrue(odometer.isHittable)
+    XCTAssertGreaterThan(place.midX, app.frame.midX, "It stands on the right")
+    keepScreenshot("overview")
+    bringForward()
+    XCTAssertEqual(stage.frame.midX, app.frame.midX, accuracy: 2)
+    XCTAssertGreaterThan(stage.frame.width, place.width * 1.4)
+    XCTAssertFalse(odometer.exists && odometer.isHittable, "The figures make room")
+    XCTAssertTrue(app.tabBars.firstMatch.isHittable)
+    keepScreenshot("forward")
+
+    app.buttons["Vehicle details"].tap()
+    XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 5))
+    app.buttons["Close"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["Edit"].waitForNonExistence(timeout: 5))
+
+    drag(from: CGVector(dx: 0.8, dy: 0.5), to: CGVector(dx: 0.2, dy: 0.5))
+    waitForView({ $0 != self.start }, "A drag turns the vehicle")
+    back.tap()
+    XCTAssertTrue(back.waitForNonExistence(timeout: 5))
+    waitForView({ $0 == self.start }, "It goes back the way it came")
+    sleep(1)
+    XCTAssertEqual(stage.frame.midX, place.midX, accuracy: 2)
+    XCTAssertEqual(stage.frame.midY, place.midY, accuracy: 2)
+    XCTAssertTrue(odometer.isHittable)
+    keepScreenshot("back in the overview")
+  }
+
+  /// On a large phone the overview fits the screen. Larger text makes it scroll.
+  private func openWithLargerText() {
+    app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
+    app.launch()
+    XCTAssertTrue(stage.waitForExistence(timeout: 10))
+    sleep(2)
+  }
+
+  func testAScrolledPageGoesToTheTopFirst() throws {
+    openWithLargerText()
+    let before = stage.frame.minY
+    drag(from: CGVector(dx: 0.5, dy: 0.7), to: CGVector(dx: 0.5, dy: 0.4))
+    XCTAssertLessThan(stage.frame.minY, before - 20)
+    bringForward()
+    XCTAssertEqual(stage.frame.midX, app.frame.midX, accuracy: 2)
+    XCTAssertGreaterThan(stage.frame.minY, 0)
+    XCTAssertTrue(app.frame.contains(stage.frame))
+  }
+
+  func testItFitsInLandscape() throws {
+    XCUIDevice.shared.orientation = .landscapeLeft
+    defer { XCUIDevice.shared.orientation = .portrait }
+    sleep(2)
+    XCTAssertGreaterThan(stage.frame.midX, app.frame.midX)
+    keepScreenshot("landscape")
+    bringForward()
+    XCTAssertEqual(stage.frame.midX, app.frame.midX, accuracy: 2)
+    XCTAssertTrue(app.buttons["Vehicle details"].isHittable)
+    keepScreenshot("landscape forward")
+    back.tap()
+    XCTAssertTrue(back.waitForNonExistence(timeout: 5))
+  }
+
+  func testTheVehicleTurnsBesideTheFigures() throws {
+    drag(from: CGVector(dx: 0.8, dy: 0.6), to: CGVector(dx: 0.2, dy: 0.6))
+    waitForView({ $0 != self.start }, "A drag turns the vehicle")
+    XCTAssertFalse(back.exists, "A drag is not a tap")
+    keepScreenshot("turned in the overview")
+  }
+
   func testDragTurnsAndDoubleTapResets() throws {
     XCTAssertEqual(view, start)
+    bringForward()
     drag(from: CGVector(dx: 0.8, dy: 0.5), to: CGVector(dx: 0.2, dy: 0.5))
     waitForView({ $0 != self.start }, "A drag turns the vehicle")
     keepScreenshot("turned")
@@ -48,6 +128,7 @@ final class StageTests: XCTestCase {
   }
 
   func testButtonsTurnTheVehicleAllTheWayRound() throws {
+    bringForward()
     var seen: Set<String> = [view]
     for _ in 0..<7 {
       let before = view
@@ -59,6 +140,7 @@ final class StageTests: XCTestCase {
   }
 
   func testAVerticalDragScrollsThePage() throws {
+    openWithLargerText()
     let before = stage.frame.minY
     drag(from: CGVector(dx: 0.5, dy: 0.8), to: CGVector(dx: 0.5, dy: 0.1))
     XCTAssertLessThan(stage.frame.minY, before - 40)
@@ -66,6 +148,7 @@ final class StageTests: XCTestCase {
   }
 
   func testThePlateIsAddedFromTheStage() throws {
+    bringForward()
     app.buttons["Add number plate"].tap()
     let field = app.textFields["Registration"].firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -80,7 +163,7 @@ final class StageTests: XCTestCase {
     keepScreenshot("plate on the vehicle")
 
     // The plate itself opens the same sheet.
-    stage.coordinate(withNormalizedOffset: CGVector(dx: 0.81, dy: 0.72)).tap()
+    stage.coordinate(withNormalizedOffset: CGVector(dx: 0.79, dy: 0.68)).tap()
     XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the plate edits it")
     XCTAssertEqual(field.value as? String, "KA 01 AB 1234")
   }

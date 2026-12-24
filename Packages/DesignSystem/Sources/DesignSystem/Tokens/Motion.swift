@@ -10,6 +10,8 @@ public enum Motion: String, CaseIterable, Sendable {
   case play
   /// Numbers and gauges.
   case count
+  /// The vehicle coming forward in the garage, and going back.
+  case stage
 
   /// Base timing for coordinated events and fades. Springs include a short settling period.
   public var duration: TimeInterval {
@@ -18,6 +20,7 @@ public enum Motion: String, CaseIterable, Sendable {
     case .move: 0.35
     case .play: 0.50
     case .count: 0.60
+    case .stage: 0.55
     }
   }
 
@@ -30,6 +33,7 @@ public enum Motion: String, CaseIterable, Sendable {
     case .move: .spring(duration: 0.45, bounce: 0.04)
     case .play: .bouncy(duration: duration)
     case .count: .easeOut(duration: duration)
+    case .stage: .spring(duration: duration, bounce: 0.14)
     }
   }
 }

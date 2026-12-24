@@ -15,7 +15,7 @@ struct MileageCard: View {
         progress(remaining: count)
       } else {
         Button { router.tab = .stats } label: {
-          VStack(spacing: Spacing.xxs) {
+          VStack(alignment: .leading, spacing: Spacing.xxs) {
             if case .notSeparable = mileage.availability { twoFuels } else { figure(mileage) }
           }
           .accessibilityElement(children: .combine)
@@ -25,7 +25,7 @@ struct MileageCard: View {
         .accessibilityHint("Opens Stats")
       }
     }
-    .multilineTextAlignment(.center)
+    .multilineTextAlignment(.leading)
   }
 
   @ViewBuilder private func figure(_ mileage: MileageReport) -> some View {
@@ -49,17 +49,9 @@ struct MileageCard: View {
           .font(.subheadline.weight(.medium))
       } else {
         let change = latest.improvement(over: average)
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: Spacing.xs) {
-            changeLabel(change)
-            Circle().frame(width: 3, height: 3).accessibilityHidden(true)
-            averageLabel(mileage)
-          }
-          .fixedSize()
-          VStack(spacing: Spacing.xxs) {
-            changeLabel(change)
-            averageLabel(mileage)
-          }
+        VStack(alignment: .leading, spacing: Spacing.xxs) {
+          changeLabel(change)
+          averageLabel(mileage)
         }
         .font(.footnote)
         .foregroundStyle(Palette.textSecondary.color)
@@ -92,8 +84,8 @@ struct MileageCard: View {
   private func progress(remaining: Int) -> some View {
     let electric = snapshot.vehicle.primaryEnergy == .electric
     let completed = 2 - remaining
-    return VStack(spacing: Spacing.m) {
-      VStack(spacing: Spacing.xs) {
+    return VStack(alignment: .leading, spacing: Spacing.m) {
+      VStack(alignment: .leading, spacing: Spacing.xs) {
         Text(electric ? "\(completed) of 2 charges" : "\(completed) of 2 full tanks")
           .font(.title2.weight(.medium))
         HStack(spacing: Spacing.xxs) {

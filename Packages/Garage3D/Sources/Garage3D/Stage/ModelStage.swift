@@ -14,6 +14,7 @@ public struct ModelStage: VehicleStage {
   private let control: StageControl
   private var isRunning = true
   private var arrives = false
+  private var touch = StageTouch.page
   private var onTap: (() -> Void)?
   private var onPlate: (() -> Void)?
 
@@ -28,6 +29,8 @@ public struct ModelStage: VehicleStage {
 
   /// Rolls in the first time it is shown.
   public func arriving(_ arrives: Bool) -> Self { with { $0.arrives = arrives } }
+
+  public func touch(_ touch: StageTouch) -> Self { with { $0.touch = touch } }
 
   public func onTap(_ action: (() -> Void)?) -> Self { with { $0.onTap = action } }
 
@@ -62,7 +65,7 @@ public struct ModelStage: VehicleStage {
     func makeUIView(context: Context) -> StageCanvas { StageCanvas(stage.look, control: stage.control, arrives: stage.arrives && !isStill) }
 
     func updateUIView(_ canvas: StageCanvas, context: Context) {
-      (canvas.onTap, canvas.onPlate) = (stage.onTap, stage.onPlate)
+      (canvas.onTap, canvas.onPlate, canvas.touch) = (stage.onTap, stage.onPlate, stage.touch)
       canvas.show(stage.look, headlights: stage.headlights, isRunning: stage.isRunning, isStill: isStill, isLowPower: isLowPower)
     }
 
@@ -77,6 +80,11 @@ final class StageCanvas: UIView {
 
   var onTap: (() -> Void)?
   var onPlate: (() -> Void)?
+  var touch = StageTouch.page {
+    // Without a double tap to wait for, a tap answers at once.
+    didSet { doubleTap?.isEnabled = touch != .glance }
+  }
+  private weak var doubleTap: UITapGestureRecognizer?
 
   private let studio = Studio.shared
   private let control: StageControl
@@ -217,6 +225,12 @@ final class StageCanvas: UIView {
 
   // MARK: Touch
 
+  override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+    guard touch == .glance else { return super.point(inside: point, with: event) }
+    // The empty wall above the vehicle and the floor below it belong to the page.
+    return CGRect(x: 0, y: bounds.height * 0.3, width: bounds.width, height: bounds.height * 0.55).contains(point)
+  }
+
   private func answer(_ request: StageControl.Request) {
     switch request {
     case .turn(let eighths): motion.step(eighths)
@@ -231,6 +245,7 @@ final class StageCanvas: UIView {
     let pinch = UIPinchGestureRecognizer(target: self, action: #selector(zoom))
     let double = UITapGestureRecognizer(target: self, action: #selector(reset))
     double.numberOfTapsRequired = 2
+    doubleTap = double
     let single = UITapGestureRecognizer(target: self, action: #selector(tap))
     single.require(toFail: double)
     for gesture in [pan, pinch, double, single] {
@@ -282,8 +297,9 @@ extension StageCanvas: UIGestureRecognizerDelegate {
   override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
     // Low Power Mode asks for no drawing. The buttons still turn the vehicle, one picture at a time.
     if isLowPower, gesture is UIPanGestureRecognizer || gesture is UIPinchGestureRecognizer { return false }
+    if touch == .glance, gesture is UIPinchGestureRecognizer { return false }
     // The page scrolls when a finger moves up or down. Once a turn has begun, it follows the finger in every direction.
-    guard let pan = gesture as? UIPanGestureRecognizer, pan.view === self else { return true }
+    guard let pan = gesture as? UIPanGestureRecognizer, pan.view === self, touch != .free else { return true }
     let speed = pan.velocity(in: self)
     return abs(speed.x) > abs(speed.y)
   }

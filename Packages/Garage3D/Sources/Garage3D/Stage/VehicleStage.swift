@@ -27,6 +27,16 @@ public protocol VehicleStage: View {
   init(_ look: VehicleLook, headlights: Double, control: StageControl)
 }
 
+/// What fingers can do with the vehicle.
+public enum StageTouch: Sendable {
+  /// Next to other content: a sideways drag turns it, and only the vehicle itself takes touches.
+  case glance
+  /// On a page that scrolls: a sideways drag turns it, and a pinch comes closer.
+  case page
+  /// With the screen to itself: drags in every direction turn it.
+  case free
+}
+
 /// Turns the vehicle from outside the stage, for buttons and VoiceOver, and tells what is in view.
 @MainActor @Observable
 public final class StageControl {

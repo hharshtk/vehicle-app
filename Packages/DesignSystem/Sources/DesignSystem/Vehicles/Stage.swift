@@ -15,10 +15,13 @@ public struct StageColors: Hashable, Sendable {
 public struct StageBackdrop: View {
   private let colors: StageColors
   private let floor: CGFloat
+  private let spread: CGFloat
 
-  public init(_ colors: StageColors, floor: CGFloat) {
+  /// - Parameter spread: How far the light reaches, as a share of half the width. Below 1 it fades out before the edges.
+  public init(_ colors: StageColors, floor: CGFloat, spread: CGFloat = 1.7) {
     self.colors = colors
     self.floor = floor
+    self.spread = spread
   }
 
   public var body: some View {
@@ -33,9 +36,9 @@ public struct StageBackdrop: View {
           .radialGradient(Gradient(colors: [color, color.opacity(0.88), color.opacity(0.52), color.opacity(0.16), color.opacity(0)]),
             center: .zero, startRadius: 0, endRadius: 1))
       }
-      glow(colors.wall.color, y: ground * 0.65, width: center * 1.7, height: ground * 0.64)
-      glow(colors.floor.color.opacity(0.72), y: ground * 0.97, width: center * 1.7, height: floor * 0.96)
-      glow(.white.opacity(0.16), y: ground * 0.91, width: center * 1.32, height: floor * 0.32)
+      glow(colors.wall.color, y: ground * 0.65, width: center * spread, height: ground * 0.64)
+      glow(colors.floor.color.opacity(0.72), y: ground * 0.97, width: center * spread, height: floor * 0.96)
+      glow(.white.opacity(0.16), y: ground * 0.91, width: center * spread * 0.78, height: floor * 0.32)
     }
     .accessibilityHidden(true)
   }

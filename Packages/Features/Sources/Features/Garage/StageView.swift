@@ -3,66 +3,117 @@ import Garage3D
 import SwiftUI
 import VehicleCore
 
+/// Where the vehicle stands in the garage: small beside the figures, or large with the page to itself.
+///
+/// The stage always has its large size and is only scaled down, so the vehicle can move without being drawn again.
+struct StagePlacement {
+  /// What the bars leave free.
+  let page: CGSize
+  /// With very large text the vehicle stands above the figures instead of beside them.
+  let isStacked: Bool
+  /// The drawing shows the vehicle from the side, so it fills more of its stage than the model does.
+  let isDrawn: Bool
+
+  /// The height of the stage, which leaves room for the controls below it. Vehicle setup ends with this height.
+  static func height(in page: CGFloat) -> CGFloat { max(page - 116, page * 0.7) }
+
+  /// The widest the page's content gets.
+  static let contentWidth: CGFloat = 640
+
+  var size: CGSize { CGSize(width: page.width, height: Self.height(in: page.height)) }
+
+  /// Half of the content is the vehicle's.
+  var half: CGFloat { min(page.width, Self.contentWidth) / 2 }
+
+  /// The room above the figures when stacked.
+  var slot: CGFloat { half * 1.2 }
+
+  var scale: CGFloat {
+    // The camera keeps the whole vehicle in view from every side, across this much of the stage.
+    let reach = min(size.width, size.height * 1.9)
+    return min(1, half * (isStacked ? 1.5 : isDrawn ? 0.94 : 1.2) / max(reach, 1))
+  }
+
+  /// From the middle of the figures to the middle of the vehicle, which stands a little below the middle of its stage.
+  var offset: CGSize {
+    let low = size.height * scale * 0.08
+    return isStacked ? CGSize(width: 0, height: (slot - size.height * scale) / 2 - low) : CGSize(width: half / 2, height: -low)
+  }
+}
+
+/// The vehicle and the light around it, in one of its two places. It belongs behind the figures.
 struct StageView: View {
   @Environment(GarageModel.self) private var model
   @Environment(Router.self) private var router
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var control = StageControl()
+  @Environment(\.layoutDirection) private var direction
   let snapshot: VehicleSnapshot
-
-  /// Shared with vehicle setup, which ends exactly here.
-  static func height(in page: CGFloat) -> CGFloat { min(max(page * 0.38, 200), 370) }
+  let placement: StagePlacement
+  /// Large, in the middle.
+  let isForward: Bool
+  let control: StageControl
+  let explore: () -> Void
+  let leave: () -> Void
 
   private var is3D: Bool { ModelStage.canShow(snapshot.vehicle.bodyType) }
 
   var body: some View {
-    VStack(spacing: 0) {
-      stage.containerRelativeFrame(.vertical) { height, _ in Self.height(in: height) }
-      if is3D {
-        StageControls(vehicle: snapshot.vehicle, control: control) { router.sheet = .plate(snapshot.id) }
-          .padding(.horizontal, Spacing.margin)
-          .frame(maxWidth: 640)
-          // The floor in front of the vehicle has room to spare.
-          .padding(.top, -Spacing.m)
+    let size = placement.size
+    let offset = placement.offset
+    stage
+      .frame(width: size.width, height: size.height)
+      .background {
+        // Wider than the stage, so the light has faded out before it ends.
+        StageBackdrop(StageColors(paint: snapshot.paint), floor: size.height * 0.28, spread: 0.944)
+          .frame(width: size.width * 1.8)
+          // Beside the figures it stays a hint.
+          .opacity(isForward || placement.isStacked ? 1 : 0.7)
+          .animation(Motion.count.animation(reduceMotion: reduceMotion), value: snapshot.paint)
       }
-    }
+      .scaleEffect(isForward ? 1 : placement.scale, anchor: placement.isStacked ? .top : .center)
+      .offset(
+        x: isForward ? 0 : offset.width * (direction == .rightToLeft ? -1 : 1),
+        y: isForward ? 0 : offset.height)
   }
 
   private var stage: some View {
     CarStageView(
-      look: snapshot.look, headlights: model.lights.level, active: router.tab == .garage && router.sheet == nil, collapsesOnScroll: true,
+      look: snapshot.look, headlights: model.lights.level, active: router.tab == .garage && router.sheet == nil,
+      hasBackdrop: false, touch: isForward ? .free : .glance,
       // A vehicle that was just added is already on stage.
-      arrives: model.lights.level == 0, control: control, onTap: { router.sheet = .vehicle(snapshot.id) },
-      onPlateTap: { router.sheet = .plate(snapshot.id) }
+      arrives: model.lights.level == 0, control: control, onTap: isForward ? nil : explore,
+      onPlateTap: isForward ? { router.sheet = .plate(snapshot.id) } : nil
     )
     .id(snapshot.id)
     .transition(.opacity)
     .animation(Motion.move.animation(reduceMotion: reduceMotion), value: snapshot.id)
-    // A new vehicle arrives with its headlights on. They go off once the garage has settled, because an animation
-    // that starts with the first layout would move everything in it.
-    .task {
-      guard model.lights.level > 0 else { return }
-      try? await Task.sleep(for: .seconds(Motion.count.duration))
-      model.lights.turnOff()
-    }
     .accessibilityElement()
     .accessibilityLabel(label)
     .accessibilityValue(is3D ? control.side.words : "")
     .accessibilityHint(hint)
     .accessibilityAddTraits(.isButton)
     .accessibilityIdentifier("Stage")
-    .accessibilityAction { router.sheet = .vehicle(snapshot.id) }
+    .accessibilityAction { if isForward { openDetails() } else { explore() } }
+    .accessibilityAction(.escape) { if isForward { leave() } }
     .accessibilityAdjustableAction { direction in
       let step = direction == .increment ? 1 : -1
       if is3D { control.turn(by: step) } else { showVehicle(step) }
     }
     .accessibilityActions {
+      if !isForward { Button("Vehicle details", action: openDetails) }
       if is3D { moreActions }
     }
   }
 
+  private func openDetails() { router.sheet = .vehicle(snapshot.id) }
+
   private var hint: LocalizedStringKey {
-    is3D ? "Opens the vehicle details. Swipe up or down to turn the vehicle." : "Opens the vehicle details"
+    switch (isForward, is3D) {
+    case (true, true): "Opens the vehicle details. Swipe up or down to turn the vehicle."
+    case (true, false): "Opens the vehicle details"
+    case (false, true): "Shows the vehicle up close. Swipe up or down to turn it."
+    case (false, false): "Shows the vehicle up close"
+    }
   }
 
   @ViewBuilder private var moreActions: some View {
@@ -92,43 +143,41 @@ struct StageView: View {
   }
 }
 
-/// Turns the vehicle without a drag, and opens its number plate.
+/// Below the vehicle when it has the page to itself: turning it without a drag, its number plate and its details.
 struct StageControls: View {
+  @Environment(\.verticalSizeClass) private var height
   let vehicle: Vehicle
   let control: StageControl
   let editPlate: () -> Void
+  let openDetails: () -> Void
 
-  @Environment(\.dynamicTypeSize) private var textSize
+  private var is3D: Bool { ModelStage.canShow(vehicle.bodyType) }
 
   var body: some View {
-    Group {
-      if textSize.isAccessibilitySize {
-        // Large words get a row of their own.
-        VStack(spacing: 0) {
-          HStack { turnLeft; Spacer(); turnRight }
-          plate
-        }
-      } else {
-        HStack(spacing: Spacing.xs) {
-          turnLeft
+    let isLow = height == .compact
+    VStack(spacing: 0) {
+      HStack(spacing: Spacing.xs) {
+        if is3D {
+          Button("Turn left", systemImage: "arrow.counterclockwise") { control.turn(by: -1) }
           Spacer(minLength: 0)
           plate.lineLimit(1).truncationMode(.middle)
+          if isLow { details }
           Spacer(minLength: 0)
-          turnRight
+          Button("Turn right", systemImage: "arrow.clockwise") { control.turn(by: 1) }
         }
       }
+      if !isLow || !is3D { details }
     }
     .labelStyle(.iconOnly)
     .font(.subheadline)
     .buttonStyle(.quiet(Palette.textSecondary))
+    // Like the system's own bars, it stops growing before it covers the vehicle.
+    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    .frame(maxWidth: isLow ? 600 : 420)
   }
 
-  private var turnLeft: some View {
-    Button("Turn left", systemImage: "arrow.counterclockwise") { control.turn(by: -1) }
-  }
-
-  private var turnRight: some View {
-    Button("Turn right", systemImage: "arrow.clockwise") { control.turn(by: 1) }
+  private var details: some View {
+    Button(action: openDetails) { Text("Vehicle details").padding(.horizontal, Spacing.s) }
   }
 
   private var plate: some View {

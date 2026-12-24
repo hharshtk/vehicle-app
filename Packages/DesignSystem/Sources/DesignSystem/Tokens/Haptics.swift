@@ -8,6 +8,8 @@ public enum Haptic: String, CaseIterable, Sendable {
   /// Something finished well.
   case success
   case warning
+  /// The vehicle comes forward or goes back.
+  case stage
 
   var feedback: SensoryFeedback {
     switch self {
@@ -15,6 +17,7 @@ public enum Haptic: String, CaseIterable, Sendable {
     case .save: .impact(weight: .heavy, intensity: 1)
     case .success: .success
     case .warning: .warning
+    case .stage: .impact(flexibility: .soft, intensity: 0.8)
     }
   }
 }

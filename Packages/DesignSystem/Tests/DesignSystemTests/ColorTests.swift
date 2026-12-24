@@ -67,7 +67,7 @@ struct ColorTests {
 @Suite("Tokens")
 struct TokenTests {
   @Test func motionMatchesTheBrief() {
-    #expect(Motion.allCases.map(\.duration) == [0.20, 0.35, 0.50, 0.60])
+    #expect(Motion.allCases.map(\.duration) == [0.20, 0.35, 0.50, 0.60, 0.55])
   }
 
   @Test func layoutMatchesTheBrief() {

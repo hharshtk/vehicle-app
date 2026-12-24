@@ -41,6 +41,7 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 - `DesignSystem`, `Garage3D` (behind `VehicleStage`, with a 2D fallback), `Features` (one folder per screen). App and widget targets are thin shells.
 - 3D vehicles are built in Swift: one smooth `Solid` per body type, then windows, lamps and gaps are cut out of it. At most 60,000 triangles. A `Car_<bodytype>.usdz` in the app with the part names of the asset contract replaces a built model by itself.
 - `RealityView` cannot be paused, so `Studio` uses `RealityRenderer` and draws one picture per call. Keep it that way. RealityKit materials can only be made on the main thread.
+- In Garage the vehicle stands in the right half beside the figures. A tap brings it to the middle, where it can be turned and zoomed. `StageView` always has its large size and is only scaled down, so the move needs no new drawing: never animate the size of a `ModelStage`.
 - The number plate shows the registration. It never leaves the app: not in notifications, widgets, logs or shared images.
 - Views never calculate mileage or cost. Use `@Observable` view models. Inject clock, locale and calendar.
 - No database work on the main thread. No Lottie, no SceneKit. Rive only if the owner supplies `.riv` files.
@@ -85,7 +86,7 @@ The required test cases are in the brief under "Calculation rules". All of them 
 - System navigation, sheets and Liquid Glass bars. No glass on content cards, no decorative gradients.
 - System font and Dynamic Type styles only, no fixed sizes. Large numbers: expanded width, semibold, monospaced digits.
 - Spacing 4, 8, 12, 16, 24, 32. Radius 20 for cards, 12 for controls. Touch targets at least 44 × 44 pt: only a button's label takes touches, so use `.buttonStyle(.quiet)` for words or icons on their own; `TouchTargetTests` checks every button. No hard-coded screen widths.
-- Motion tokens: `tap` snappy 0.20 s, `move` smooth 0.35 s, `play` bouncy 0.50 s (rewards only), `count` ease-out 0.60 s.
+- Motion tokens: `tap` snappy 0.20 s, `move` smooth 0.35 s, `play` bouncy 0.50 s (rewards only), `count` ease-out 0.60 s, `stage` spring 0.55 s (the garage vehicle coming forward).
 - Every animation can be interrupted, never blocks input and has a Reduce Motion version. Do not animate blur, or layout on large lists. Stop continuous drawing in the background, under a sheet or in Low Power Mode.
 - Never use colour or animation alone to carry information.
 - Every screen has loading, empty, error and long-text states.

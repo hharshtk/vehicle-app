@@ -1,6 +1,7 @@
 #!/bin/bash
 # Takes screenshots of the debug app with the sample garage, several at a time.
 # Usage: scripts/screenshots.sh <output folder> [name ...]      With no names, every screen below.
+# explore is the garage with the vehicle in front.
 # stats@0.5 starts the page halfway down, and @1 at its end. open-document, open-plan and open-payment show details.
 # APPEARANCE is light, dark or both (default). SIZE is a text size such as accessibility-extra-extra-extra-large.
 # SIMULATOR picks a device, and DISPLAY_ID one of two displays, such as on iPhone Duo (1 is the outer one).
@@ -18,6 +19,7 @@ arguments() {
   case "$screen" in
     first-run) echo "-garage empty" ;;
     garage) echo "-garage sample" ;;
+    explore) echo "-garage sample -explore YES" ;;
     garage-*) echo "-garage sample -vehicle ${screen#garage-}" ;;
     log | stats | due) echo "-garage sample -tab $screen" ;;
     open-*) echo "-garage sample -tab due -open ${screen#open-}" ;;

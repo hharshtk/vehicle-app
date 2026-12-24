@@ -64,7 +64,7 @@ struct VehicleSetupView: View {
   private func stageHeight(_ proxy: GeometryProxy) -> CGFloat {
     let page = proxy.size.height
     // The insets count too: they hold the keyboard, which is on its way out.
-    if isLeaving { return StageView.height(in: page + proxy.safeAreaInsets.bottom - Self.tabBar) }
+    if isLeaving { return StagePlacement.height(in: page + proxy.safeAreaInsets.bottom - Self.tabBar) }
     // Typing needs the room more than the vehicle does.
     if step == .details { return min(max(page * 0.36, 96), 200) }
     return max(page - panelHeight, page * 0.34)
