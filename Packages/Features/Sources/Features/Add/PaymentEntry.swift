@@ -3,19 +3,15 @@ import SwiftUI
 import VehicleCore
 
 /// Payments that are waiting, each with one button, then a form for a new one.
-struct PaymentEntry<Header: View>: View {
+struct PaymentEntry: View {
   @Environment(GarageModel.self) private var model
   @Environment(\.dismiss) private var dismiss
   let vehicle: VehicleSnapshot
-  let header: Header
 
   var body: some View {
-    PaymentForm(
-      draft: PaymentDraft(vehicle.vehicle, context: model.context, format: model.format),
-      header: VStack(alignment: .leading, spacing: Spacing.m) {
-        header
-        if !open.isEmpty { waiting.padding(.horizontal, Spacing.m) }
-      })
+    PaymentForm(draft: PaymentDraft(vehicle.vehicle, context: model.context, format: model.format)) {
+      if !open.isEmpty { waiting }
+    }
   }
 
   private var open: [DueItem] {
@@ -30,7 +26,7 @@ struct PaymentEntry<Header: View>: View {
       Card {
         VStack(spacing: Spacing.xs) {
           ForEach(open) { item in
-            if item.id != open.first?.id { Divider() }
+            if item.id != open.first?.id { Hairline() }
             row(item)
           }
         }

@@ -30,6 +30,17 @@ final class FirstFillTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["What do you drive?"].waitForExistence(timeout: 10))
     app.buttons["Sedan"].tap()
     app.buttons["Next"].tap()
+    XCTAssertTrue(app.staticTexts["Which colour is it?"].waitForExistence(timeout: 5))
+    app.buttons["Blue"].tap()
+    app.buttons["Next"].tap()
+    XCTAssertTrue(app.staticTexts["What does it run on?"].waitForExistence(timeout: 5))
+    // Going back keeps every choice.
+    app.buttons["Back"].tap()
+    XCTAssertTrue(app.buttons["Blue"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Blue"].isSelected)
+    app.buttons["Next"].tap()
+    XCTAssertTrue(app.buttons["Petrol"].waitForExistence(timeout: 5))
+    app.buttons["Next"].tap()
     type("41200", into: "Odometer now")
     keepScreenshot("1 details")
     app.buttons["Add to garage"].tap()
@@ -43,7 +54,11 @@ final class FirstFillTests: XCTestCase {
     type("3000", into: "Total")
     keepScreenshot("3 first fill")
     app.buttons["Save fill-up"].tap()
-    XCTAssertTrue(app.staticTexts["Fill-up saved"].waitForExistence(timeout: 5))
+    // The garage answers with its headlights and the new figures. The words are for VoiceOver only.
+    XCTAssertTrue(app.buttons["Save fill-up"].waitForNonExistence(timeout: 5))
+    let progress = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '1 of 2 full tanks'")).firstMatch
+    XCTAssertTrue(progress.waitForExistence(timeout: 5))
+    XCTAssertFalse(app.staticTexts["Fill-up saved"].exists)
 
     // A repeat fill: the price is known, so two fields are enough and nothing needs scrolling.
     app.buttons["Add"].firstMatch.tap()

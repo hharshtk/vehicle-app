@@ -167,7 +167,7 @@ private struct CostCard: View {
           Text(model.format.money(snapshot.analysis.spend(), main: vehicle.currency)).font(.heroNumber).minimumScaleFactor(0.5)
         }
         .accessibilityElement(children: .combine)
-        Divider()
+        Hairline()
         AdaptiveRow {
           figure("Distance", model.format.distance(snapshot.analysis.kilometers(in: nil), in: vehicle.distanceUnit))
           if let running {
@@ -226,7 +226,7 @@ private struct DetailSection<Rows: View>: View {
           } else {
             VStack(spacing: Spacing.s) {
               ForEach(subviews) { row in
-                if row.id != subviews.first?.id { Divider() }
+                if row.id != subviews.first?.id { Hairline() }
                 row
               }
             }

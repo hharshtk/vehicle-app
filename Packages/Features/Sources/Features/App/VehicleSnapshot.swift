@@ -7,8 +7,6 @@ import VehicleData
 struct VehicleSnapshot: Identifiable, Sendable {
   let analysis: VehicleAnalysis
   let paint: RGB
-  let accent: ThemeColor
-  let stage: StageColors
   /// Newest first.
   let log: [LogItem]
   let monthSpend: CurrencyTotals
@@ -42,8 +40,7 @@ struct GarageSnapshot: Sendable {
       let paint = RGB(hex: vehicle.paintHex) ?? Paint.gray.rgb
       let washes = contents.payments.filter { $0.vehicleID == vehicle.id && $0.category == .cleaning && $0.isActive }
       return VehicleSnapshot(
-        analysis: analysis, paint: paint, accent: Accent.color(forPaint: paint), stage: StageColors(paint: paint),
-        log: analysis.history.logItems, monthSpend: analysis.spend(in: month),
+        analysis: analysis, paint: paint, log: analysis.history.logItems, monthSpend: analysis.spend(in: month),
         documents: contents.documents.filter { $0.vehicleID == vehicle.id },
         nextDue: due.first { $0.vehicleID == vehicle.id || $0.vehicleID == nil },
         dust: washes.map { $0.progress(contents.paymentRecords, today: today) }.max() ?? 0,

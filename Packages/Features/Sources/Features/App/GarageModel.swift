@@ -38,6 +38,7 @@ public final class GarageModel {
   let preferences: Preferences
   let format: Format
   let reminders: ReminderCenter
+  let lights = StageLights()
 
   @ObservationIgnored private let openStore: @Sendable () async throws -> any GarageStore
   @ObservationIgnored private var store: (any GarageStore)?
@@ -184,24 +185,32 @@ public final class GarageModel {
   ///
   /// - Parameters:
   ///   - undo: Offered for 5 seconds next to the notice.
+  ///   - onStage: The vehicle these records are for is on screen behind the sheet. It answers with its headlights, and
+  ///     only VoiceOver gets the words.
   ///   - sheet: Closed as soon as the records are stored. The screen behind it updates once it can be seen, so the
   ///     change is not missed.
   /// - Returns: `false` when nothing was saved. An alert says so.
   @discardableResult
   func save(
     _ records: [any VehicleRecord], photo: PhotoChange? = nil, notice text: String? = nil, haptic: Haptic? = nil,
-    undo: (@MainActor () async -> Void)? = nil, closing sheet: DismissAction? = nil
+    undo: (@MainActor () async -> Void)? = nil, onStage: Bool = false, closing sheet: DismissAction? = nil
   ) async -> Bool {
     await change { store in
       try await store.save(records)
       try await photo?.apply(to: store)
     } then: {
-      if let haptic { self.haptic = HapticEvent(haptic) }
+      if let haptic, !onStage { self.haptic = HapticEvent(haptic) }
       if let sheet {
         sheet()
         try? await Task.sleep(for: .seconds(Motion.move.duration))
       }
-      if let text { show(Notice(text: text, undo: undo)) }
+      if onStage {
+        lights.flash()
+        if let haptic { self.haptic = HapticEvent(haptic) }
+        if let text { announce(text) }
+      } else if let text {
+        show(Notice(text: text, undo: undo))
+      }
     }
   }
 
@@ -242,6 +251,7 @@ public final class GarageModel {
       return true
     } catch {
       log.error("Could not save: \(error)")
+      haptic = HapticEvent(.warning)
       saveFailed = true
       return false
     }
@@ -251,7 +261,7 @@ public final class GarageModel {
 
   func show(_ notice: Notice) {
     self.notice = notice
-    AccessibilityNotification.Announcement(notice.text).post()
+    announce(notice.text)
     Task {
       try? await Task.sleep(for: .seconds(5))
       if self.notice == notice { dismissNotice() }
@@ -259,4 +269,6 @@ public final class GarageModel {
   }
 
   func dismissNotice() { notice = nil }
+
+  private func announce(_ text: String) { AccessibilityNotification.Announcement(text).post() }
 }

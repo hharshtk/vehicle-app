@@ -69,6 +69,12 @@ struct Format: Sendable {
     return String(zero.unicodeScalars.filter { !$0.properties.isWhitespace && $0.properties.numericType == nil && $0.properties.generalCategory != .format })
   }
 
+  /// Whether this region writes the symbol before the number, as in ₹500, or after it, as in 500 €.
+  func symbolLeads(_ currency: Currency) -> Bool {
+    let zero = Decimal(0).formatted(.currency(code: currency.rawValue).precision(.fractionLength(0)).locale(locale))
+    return zero.unicodeScalars.first { !$0.properties.isWhitespace && $0.properties.generalCategory != .format }?.properties.numericType == nil
+  }
+
   /// One amount per currency, never added up.
   func money(_ totals: CurrencyTotals, main currency: Currency) -> String {
     let others = totals.all.filter { $0.currency != currency && $0.minorUnits != 0 }

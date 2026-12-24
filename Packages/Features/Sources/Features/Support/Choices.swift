@@ -4,17 +4,20 @@ import VehicleCore
 
 /// Choices as tiles with a symbol and a name, so each one is easy to find and to hit.
 struct ChoiceGrid<Content: View>: View {
-  @ScaledMetric(relativeTo: .footnote) private var width = 76.0
+  @ScaledMetric(relativeTo: .footnote) private var width = 77.0
+  /// Four columns leave room for "Accessories" on one line, even on the narrowest iPhone.
+  var columns = 4
   @ViewBuilder let content: Content
 
   var body: some View {
-    TileLayout(minimumWidth: width, spacing: Spacing.xs) { content }
+    TileLayout(minimumWidth: width, maximumColumns: columns, spacing: Spacing.xs) { content }
   }
 }
 
 /// As many equal columns as fit. The tiles in a row share the height of the tallest one, which a lazy grid cannot do.
 private struct TileLayout: Layout {
   let minimumWidth: CGFloat
+  let maximumColumns: Int
   let spacing: CGFloat
 
   private struct Rows {
@@ -24,7 +27,7 @@ private struct TileLayout: Layout {
   }
 
   private func rows(_ width: CGFloat, _ subviews: Subviews) -> Rows {
-    let columns = max(1, Int((width + spacing) / (minimumWidth + spacing)))
+    let columns = min(maximumColumns, max(1, Int((width + spacing) / (minimumWidth + spacing))))
     let tile = (width - spacing * CGFloat(columns - 1)) / CGFloat(columns)
     let heights = stride(from: 0, to: subviews.count, by: columns).map { start in
       subviews[start..<min(start + columns, subviews.count)].map { $0.sizeThatFits(.init(width: tile, height: nil)).height }.max() ?? 0
@@ -59,10 +62,8 @@ extension View {
 }
 
 struct ChoiceTile: View {
-  @Environment(\.accent) private var accent
   let name: String
   let symbol: String
-  var color: Color?
   let isSelected: Bool
   let choose: () -> Void
 
@@ -71,25 +72,40 @@ struct ChoiceTile: View {
       VStack(spacing: Spacing.xxs) {
         Image(systemName: symbol)
           .font(.title3)
-          .foregroundStyle(color ?? Palette.secondaryText.color)
+          .foregroundStyle(isSelected ? Palette.textPrimary.color : Palette.textSecondary.color)
           .frame(minHeight: 26)
         Text(name)
           .font(.footnote.weight(isSelected ? .semibold : .regular))
-          .lineLimit(2)
-          .multilineTextAlignment(.center)
-          .minimumScaleFactor(0.8)
+          .lineLimit(1)
+          .minimumScaleFactor(0.75)
       }
       .padding(.horizontal, Spacing.xxs)
       .padding(.vertical, Spacing.s)
       .frame(maxWidth: .infinity, minHeight: 72, maxHeight: .infinity)
-      .background(Palette.card.color, in: .rect(cornerRadius: Radius.control))
-      .overlay {
-        RoundedRectangle(cornerRadius: Radius.control).strokeBorder(accent, lineWidth: 2.5).opacity(isSelected ? 1 : 0)
-      }
-      .contentShape(.rect)
+      .tile(isSelected: isSelected)
     }
     .buttonStyle(.plain)
     .accessibilityAddTraits(isSelected ? .isSelected : [])
+  }
+}
+
+extension View {
+  /// The surface of one choice. The outline marks the chosen one, not only its colour.
+  func tile(isSelected: Bool) -> some View { modifier(TileSurface(isSelected: isSelected)) }
+}
+
+private struct TileSurface: ViewModifier {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  let isSelected: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .background(isSelected ? Palette.raised.color : Palette.surface.color, in: .rect(cornerRadius: Radius.control))
+      .overlay {
+        RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.textPrimary.color, lineWidth: 1.5).opacity(isSelected ? 1 : 0)
+      }
+      .contentShape(.rect)
+      .animation(Motion.tap.animation(reduceMotion: reduceMotion), value: isSelected)
   }
 }
 
@@ -120,7 +136,6 @@ struct DayPicker: View {
 
 /// A name with a value that opens a menu. The whole row reacts, not only the value.
 struct MenuRow<Value: Hashable, Options: View>: View {
-  @Environment(\.accent) private var accent
   private let title: LocalizedStringKey
   private let value: String
   @Binding private var selection: Value
@@ -141,7 +156,7 @@ struct MenuRow<Value: Hashable, Options: View>: View {
           Text(value)
           Image(systemName: "chevron.up.chevron.down").imageScale(.small).accessibilityHidden(true)
         }
-        .foregroundStyle(accent)
+        .foregroundStyle(Palette.textSecondary.color)
       }
       .frame(minHeight: minimumTouchTarget)
       .contentShape(.rect)
@@ -152,7 +167,6 @@ struct MenuRow<Value: Hashable, Options: View>: View {
 
 /// A day that may be left out.
 struct OptionalDayRow: View {
-  @Environment(\.accent) private var accent
   let title: LocalizedStringKey
   @Binding var day: CalendarDate?
   let suggestion: CalendarDate
@@ -168,7 +182,7 @@ struct OptionalDayRow: View {
     } else {
       // The whole row, because people tap the name as often as the words next to it.
       Button { day = suggestion } label: {
-        LabeledContent(title) { Text("Add date").foregroundStyle(accent) }
+        LabeledContent(title) { Text("Add date").foregroundStyle(Palette.textSecondary.color) }
           .frame(minHeight: minimumTouchTarget)
           .contentShape(.rect)
       }
@@ -177,15 +191,14 @@ struct OptionalDayRow: View {
   }
 }
 
-/// An amount of money with the currency's symbol.
-struct MoneyField: View {
+/// An amount of money on one line of a form.
+struct MoneyRow: View {
   @Environment(GarageModel.self) private var model
   let title: String
   @Binding var text: String
   let currency: Currency
-  var font = Font.heroNumber
 
-  var body: some View { NumberField(title: title, text: $text, unit: model.format.symbol(currency), font: font) }
+  var body: some View { NumberRow(title: title, text: $text, unit: model.format.symbol(currency)) }
 }
 
 /// Opens the list of currencies.

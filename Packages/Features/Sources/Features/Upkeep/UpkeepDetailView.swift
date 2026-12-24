@@ -97,7 +97,7 @@ struct FactsCard: View {
     Card {
       VStack(spacing: Spacing.s) {
         ForEach(Array(facts.enumerated()), id: \.offset) { index, fact in
-          if index > 0 { Divider() }
+          if index > 0 { Hairline() }
           FactRow(fact: fact)
         }
       }
@@ -260,7 +260,7 @@ private struct HistoryCard: View {
       Card {
         VStack(spacing: Spacing.s) {
           ForEach(items) { item in
-            if item.id != items.first?.id { Divider() }
+            if item.id != items.first?.id { Hairline() }
             Button { sheet = .detail(item) } label: { LogRow(item: item) }.buttonStyle(.plain)
           }
         }

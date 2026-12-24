@@ -11,6 +11,8 @@ struct CarStageView: View {
   let type: BodyType
   let paint: RGB
   var dust = 0.0
+  /// 0 is off, 1 is full beam.
+  var headlights = 0.0
   var active = true
   var collapsesOnScroll = false
 
@@ -22,8 +24,10 @@ struct CarStageView: View {
       ZStack {
         StageBackdrop(StageColors(paint: paint), floor: size.height - ground)
           .animation(Motion.count.animation(reduceMotion: reduceMotion), value: paint)
-        let still = StudioIllustration(type: type, paint: paint, dust: dust)
+        let still = StudioIllustration(type: type, paint: paint, dust: dust, headlights: headlights)
           .frame(width: width, height: width / VehicleArt.aspectRatio)
+          // Body and wheels move as one, also when the stage changes its size halfway through an animation.
+          .geometryGroup()
           .position(x: size.width / 2, y: ground - width / VehicleArt.aspectRatio * (VehicleArt.groundLine - 0.5))
         ZStack {
           if active, visible, !reduceMotion, !lowPower, scenePhase == .active,
@@ -81,9 +85,10 @@ private struct StudioIllustration: View {
   let paint: RGB
   @Environment(\.colorScheme) private var scheme
   let dust: Double
+  let headlights: Double
 
   var body: some View {
-    let art = VehicleArt(type, paint: paint, dust: dust)
+    let art = VehicleArt(type, paint: paint, dust: dust, headlights: headlights)
     VehicleStand(art)
       .background {
         art.mask {
@@ -93,5 +98,31 @@ private struct StudioIllustration: View {
         .blur(radius: 2.4)
         .scaleEffect(x: 1, y: -0.72, anchor: UnitPoint(x: 0.5, y: VehicleArt.groundLine))
       }
+      .overlay { HeadlightGlow(lamp: VehicleArt.headlight(of: type)).opacity(headlights) }
+  }
+}
+
+/// Light around the lamp and on the floor in front of it. The drawing itself ends at its own edges.
+private struct HeadlightGlow: View {
+  @Environment(\.colorScheme) private var scheme
+  let lamp: UnitPoint
+
+  var body: some View {
+    GeometryReader { proxy in
+      let size = proxy.size
+      let light = Color.white
+      let strength = scheme == .dark ? 1.0 : 0.9
+      Ellipse()
+        .fill(EllipticalGradient(colors: [light.opacity(0.9 * strength), light.opacity(0.28 * strength), .clear]))
+        .frame(width: size.width * 0.34, height: size.width * 0.20)
+        .position(x: size.width * lamp.x, y: size.height * lamp.y)
+      Ellipse()
+        .fill(EllipticalGradient(colors: [light.opacity(0.42 * strength), .clear]))
+        .frame(width: size.width * 0.5, height: size.height * 0.16)
+        .position(x: size.width * (lamp.x + 0.08), y: size.height * VehicleArt.groundLine)
+    }
+    .blendMode(scheme == .dark ? .plusLighter : .normal)
+    .environment(\.layoutDirection, .leftToRight)
+    .allowsHitTesting(false)
   }
 }

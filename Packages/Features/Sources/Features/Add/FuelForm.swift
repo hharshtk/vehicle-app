@@ -13,23 +13,24 @@ struct FuelForm: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.m) {
-      Card { OdometerInputView(input: draft.odometer).focused($focus, equals: .odometer) }
+      OdometerInputView(input: draft.odometer, isHero: true).focused($focus, equals: .odometer)
       if draft.vehicle.vehicle.energySources.count > 1 {
         EnergyPicker(
           title: "Fuel", sources: draft.vehicle.vehicle.energySources,
           selection: Binding { draft.source } set: { draft.choose($0) })
       }
       Card {
-        HStack(alignment: .center, spacing: Spacing.l) {
-          TankView(draft.source.tank, level: draft.level).frame(maxWidth: 104)
-          VStack(alignment: .leading, spacing: Spacing.s) {
+        HStack(spacing: Spacing.m) {
+          TankView(draft.source.tank, level: draft.level).padding(.vertical, Spacing.xxs)
+          VStack(spacing: Spacing.xxs) {
             field(.quantity, .quantity, title: draft.unit.name, unit: draft.unit.symbol)
-            Divider()
+            Hairline()
             field(.total, .total, title: String(localized: "Total"), unit: model.format.symbol(draft.currency))
-            Divider()
+            Hairline()
             field(.price, .unitPrice, title: draft.unit.priceLabel, unit: model.format.symbol(draft.currency))
           }
         }
+        .padding(.vertical, -Spacing.xxs)
       }
       Card {
         Toggle(isOn: $draft.isFull) {
@@ -50,7 +51,7 @@ struct FuelForm: View {
   }
 
   private func field(_ focused: Field, _ part: FillCalculator.Field, title: String, unit: String) -> some View {
-    NumberField(
+    NumberRow(
       title: title, text: Binding { draft[part] } set: { draft.type($0, for: part) }, unit: unit,
       isCalculated: draft.calculated == part
     )
@@ -64,24 +65,24 @@ struct FuelForm: View {
       Card {
         VStack(alignment: .leading, spacing: Spacing.s) {
           DatePicker("Date", selection: $draft.date, in: ...model.context.now())
-          Divider()
+          Hairline()
           LabeledField(draft.isElectric ? "Charging station" : "Station") {
             TextField("Station", text: $draft.station, prompt: Text("Optional")).focused($focus, equals: .station)
           }
-          Divider()
+          Hairline()
           PhotoRow(input: draft.photo)
-          Divider()
+          Hairline()
           LabeledField("Note") {
             TextField("Note", text: $draft.note, prompt: Text("Optional"), axis: .vertical).focused($focus, equals: .note)
           }
-          Divider()
+          Hairline()
           Toggle(isOn: $draft.missedPrevious) {
             VStack(alignment: .leading, spacing: 2) {
               Text(draft.isElectric ? "I missed a charge before this" : "I missed a fill-up before this")
               Text("Leaves this tank out of your mileage").font(.footnote).foregroundStyle(Palette.secondaryText.color)
             }
           }
-          Divider()
+          Hairline()
           Button { showsCurrencies = true } label: {
             LabeledContent("Currency", value: draft.currency.rawValue).frame(minHeight: minimumTouchTarget)
           }

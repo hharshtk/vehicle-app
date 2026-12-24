@@ -28,7 +28,7 @@ struct EntryDetailView: View {
           Card {
             VStack(spacing: Spacing.s) {
               ForEach(Array(facts.enumerated()), id: \.offset) { index, fact in
-                if index > 0 { Divider() }
+                if index > 0 { Hairline() }
                 FactRow(fact: fact)
               }
             }

@@ -42,6 +42,20 @@ extension View {
   public func haptic(_ event: HapticEvent?) -> some View { modifier(HapticEventModifier(event: event)) }
 }
 
+extension View {
+  /// Ticks each time a finger on a chart reaches another value. Letting go is silent.
+  public func hapticWhileScrubbing<Value: Equatable>(_ value: Value?) -> some View { modifier(ScrubModifier(value: value)) }
+}
+
+private struct ScrubModifier<Value: Equatable>: ViewModifier {
+  @Environment(\.hapticsEnabled) private var isEnabled
+  let value: Value?
+
+  func body(content: Content) -> some View {
+    content.sensoryFeedback(trigger: value) { _, new in isEnabled && new != nil ? Haptic.selection.feedback : nil }
+  }
+}
+
 private struct HapticEventModifier: ViewModifier {
   @Environment(\.hapticsEnabled) private var isEnabled
   let event: HapticEvent?

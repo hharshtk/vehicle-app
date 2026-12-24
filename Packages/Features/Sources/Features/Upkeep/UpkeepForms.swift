@@ -61,7 +61,7 @@ struct UpkeepFormView: View {
           }
         case .done(let plan):
           if let snapshot = model.vehicle(plan.vehicleID) {
-            ExpenseEntry(vehicle: snapshot, kind: .service, plan: plan, item: nil, header: EmptyView()).navigationTitle("Service done")
+            ExpenseEntry(vehicle: snapshot, kind: .service, plan: plan, item: nil).navigationTitle("Service done")
           }
         case .newPayment(let vehicle):
           PaymentForm(draft: PaymentDraft(vehicle, context: model.context, format: model.format)).navigationTitle("New payment")
@@ -87,16 +87,17 @@ private struct DocumentForm: View {
   @State var draft: DocumentDraft
 
   var body: some View {
-    EntryPage(header: EmptyView(), saveTitle: draft.isEditing ? "Save changes" : "Save document", isReady: draft.isReady) {
+    EntryPage(saveTitle: draft.isEditing ? "Save changes" : "Save document", isReady: draft.isReady) {
       guard let document = draft.document() else { return }
       await model.save(
         [document], photo: draft.photo.change(for: document.id, .document),
         notice: draft.isEditing ? String(localized: "Changes saved") : String(localized: "\(document.name) saved"), haptic: .success,
         closing: dismiss)
     } content: {
-      ChoiceGrid {
+      // Names such as "Driving licence" need a third of the width.
+      ChoiceGrid(columns: 3) {
         ForEach(DocumentType.allCases, id: \.self) { type in
-          ChoiceTile(name: type.name, symbol: type.symbol, color: Palette.documents.color, isSelected: draft.type == type) { draft.type = type }
+          ChoiceTile(name: type.name, symbol: type.symbol, isSelected: draft.type == type) { draft.type = type }
         }
       }
       .haptic(.selection, trigger: draft.type)
@@ -104,10 +105,10 @@ private struct DocumentForm: View {
         VStack(alignment: .leading, spacing: Spacing.s) {
           if draft.type == .other {
             LabeledField("Name") { TextField("Name", text: $draft.title, prompt: Text("Such as roadside help")) }
-            Divider()
+            Hairline()
           }
           OptionalDayRow(title: "Ends on", day: $draft.expiresOn, suggestion: model.context.today.adding(months: 12))
-          Divider()
+          Hairline()
           OptionalDayRow(title: "Starts on", day: $draft.startsOn, suggestion: model.context.today)
           if !draft.datesAreInOrder {
             Label("It ends before it starts", systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(Palette.overdue.color)
@@ -120,27 +121,25 @@ private struct DocumentForm: View {
             TextField(draft.type == .insurance ? "Insurer" : "Issued by", text: $draft.provider, prompt: Text("Optional"))
               .textInputAutocapitalization(.words)
           }
-          Divider()
+          Hairline()
           LabeledField("Number") {
             TextField("Number", text: $draft.number, prompt: Text("Optional"))
               .textInputAutocapitalization(.characters)
               .autocorrectionDisabled()
               .privacySensitive()
           }
-          Divider()
-          MoneyField(title: String(localized: "Yearly cost"), text: $draft.premium, currency: draft.currency, font: .cardNumber)
+          Hairline()
+          MoneyRow(title: String(localized: "Yearly cost"), text: $draft.premium, currency: draft.currency)
         }
       }
       ReminderDaysCard(days: $draft.reminderDays)
       Card {
         VStack(alignment: .leading, spacing: Spacing.s) {
           PhotoRow(input: draft.photo, allowsPDF: true)
-          Divider()
+          Hairline()
           LabeledField("Note") { TextField("Note", text: $draft.note, prompt: Text("Optional"), axis: .vertical) }
         }
       }
-    } extraButton: {
-      EmptyView()
     }
   }
 }
@@ -185,13 +184,17 @@ private struct RenewForm: View {
     let ends = until ?? document.nextExpiry(today: model.context.today)
     let paid = cost ?? document.premium.map { model.format.editable($0.amount, $0.currency.minorDigits) } ?? ""
     let amount = model.format.decimal(from: paid)
-    EntryPage(header: EmptyView(), saveTitle: "Renewed", isReady: ends > model.context.today && (amount != nil || paid.isEmpty)) {
+    EntryPage(saveTitle: "Renewed", isReady: ends > model.context.today && (amount != nil || paid.isEmpty)) {
       let renewed = document.renewed(until: ends, cost: amount.map { Money($0, currency) }, title: document.name, at: model.context.moment)
       let added: [any VehicleRecord] = renewed.expense.map { [$0] } ?? []
       await model.save(
         [renewed.document] + added, notice: String(localized: "\(document.name) renewed"), haptic: .success,
         undo: { await model.takeBack(added, restoring: [document]) }, closing: dismiss)
     } content: {
+      VStack(alignment: .leading, spacing: Spacing.xs) {
+        HeroMoneyField(title: String(localized: "What it cost"), text: Binding { paid } set: { cost = $0 }, currency: currency)
+        Text("Saved as an expense. Leave it empty if it was free.").font(.footnote).foregroundStyle(Palette.secondaryText.color)
+      }
       Card {
         VStack(alignment: .leading, spacing: Spacing.s) {
           DayPicker("New end date", day: Binding { ends } set: { until = $0 }, from: model.context.today)
@@ -200,14 +203,6 @@ private struct RenewForm: View {
           }
         }
       }
-      Card {
-        VStack(alignment: .leading, spacing: Spacing.s) {
-          MoneyField(title: String(localized: "What it cost"), text: Binding { paid } set: { cost = $0 }, currency: currency)
-          Text("Saved as an expense. Leave it empty if it was free.").font(.footnote).foregroundStyle(Palette.secondaryText.color)
-        }
-      }
-    } extraButton: {
-      EmptyView()
     }
     .presentationDetents([.medium, .large])
   }
@@ -222,7 +217,7 @@ private struct PlanForm: View {
 
   var body: some View {
     let items = ServiceItem.allCases.filter { $0 != .chain || draft.vehicle.vehicle.bodyType.isTwoWheeler }
-    EntryPage(header: EmptyView(), saveTitle: draft.isEditing ? "Save changes" : "Save plan", isReady: draft.isReady) {
+    EntryPage(saveTitle: draft.isEditing ? "Save changes" : "Save plan", isReady: draft.isReady) {
       guard let plan = draft.plan() else { return }
       await model.save(
         [plan], notice: draft.isEditing ? String(localized: "Changes saved") : String(localized: "\(plan.name) planned"), haptic: .success,
@@ -230,7 +225,7 @@ private struct PlanForm: View {
     } content: {
       ChoiceGrid {
         ForEach(items, id: \.self) { item in
-          ChoiceTile(name: item.name, symbol: item.symbol, color: Palette.service.color, isSelected: draft.item == item) { draft.item = item }
+          ChoiceTile(name: item.name, symbol: item.symbol, isSelected: draft.item == item) { draft.item = item }
         }
       }
       .haptic(.selection, trigger: draft.item)
@@ -239,8 +234,8 @@ private struct PlanForm: View {
       }
       Card {
         VStack(alignment: .leading, spacing: Spacing.s) {
-          NumberField(title: String(localized: "Every"), text: $draft.everyDistance, unit: draft.unit.symbol, prompt: "–", font: .heroNumber)
-          Divider()
+          NumberRow(title: String(localized: "Every"), text: $draft.everyDistance, unit: draft.unit.symbol, prompt: "–")
+          Hairline()
           Text("Or every, whichever comes first").font(.footnote).foregroundStyle(Palette.secondaryText.color)
           ScrollView(.horizontal) {
             HStack(spacing: Spacing.xs) {
@@ -262,51 +257,50 @@ private struct PlanForm: View {
       Card {
         VStack(alignment: .leading, spacing: Spacing.s) {
           DayPicker("Last done", day: $draft.lastDoneOn, through: model.context.today)
-          Divider()
-          NumberField(title: String(localized: "Odometer then"), text: $draft.lastDoneAt, unit: draft.unit.symbol)
+          Hairline()
+          NumberRow(title: String(localized: "Odometer then"), text: $draft.lastDoneAt, unit: draft.unit.symbol)
         }
       }
-    } extraButton: {
-      EmptyView()
     }
   }
 }
 
 // MARK: Recurring payments
 
-struct PaymentForm<Header: View>: View {
+struct PaymentForm<Lead: View>: View {
   @Environment(GarageModel.self) private var model
   @Environment(\.dismiss) private var dismiss
-  @State var draft: PaymentDraft
-  let header: Header
+  @State private var draft: PaymentDraft
+  @FocusState private var isTypingAmount: Bool
+  private let lead: Lead
 
-  init(draft: PaymentDraft, header: Header = EmptyView()) {
+  /// - Parameter lead: What comes before the form, such as payments that are waiting.
+  init(draft: PaymentDraft, @ViewBuilder lead: () -> Lead = { EmptyView() }) {
     _draft = State(initialValue: draft)
-    self.header = header
+    self.lead = lead()
   }
 
   var body: some View {
-    EntryPage(header: header, saveTitle: draft.isEditing ? "Save changes" : "Save payment", isReady: draft.isReady) {
+    EntryPage(saveTitle: draft.isEditing ? "Save changes" : "Save payment", isReady: draft.isReady) {
       guard let payment = draft.payment() else { return }
       await model.save(
         [payment], notice: draft.isEditing ? String(localized: "Changes saved") : String(localized: "\(payment.payee) added to Due"),
         haptic: .success, closing: dismiss)
     } content: {
+      lead
+      HeroMoneyField(title: String(localized: "Amount"), text: $draft.amount, currency: draft.currency)
+        .focused($isTypingAmount)
+        .onTapGesture { isTypingAmount = true }
       Card {
         VStack(alignment: .leading, spacing: Spacing.s) {
           LabeledField("Who do you pay?") {
             TextField("Who do you pay?", text: $draft.payee, prompt: Text("Such as the car cleaner")).textInputAutocapitalization(.words)
           }
-          Divider()
-          MoneyField(title: String(localized: "Amount"), text: $draft.amount, currency: draft.currency)
-        }
-      }
-      Card {
-        VStack(alignment: .leading, spacing: Spacing.s) {
+          Hairline()
           MenuRow("How often", value: draft.frequency.name, selection: $draft.frequency) {
             ForEach(PaymentFrequency.allCases, id: \.self) { Text($0.name) }
           }
-          Divider()
+          Hairline()
           DayPicker("Next due on", day: $draft.firstDue)
           if draft.canBeLastDay {
             Toggle("Always the last day of the month", isOn: $draft.isLastDay)
@@ -321,7 +315,7 @@ struct PaymentForm<Header: View>: View {
         VStack(alignment: .leading, spacing: Spacing.s) {
           LabeledField("What for?") { TextField("What for?", text: $draft.purpose, prompt: Text("Optional")) }
           if model.vehicles.count > 1 {
-            Divider()
+            Hairline()
             MenuRow(
               "Vehicle", value: model.vehicle(draft.vehicleID)?.vehicle.name ?? String(localized: "No single vehicle"),
               selection: $draft.vehicleID
@@ -335,12 +329,10 @@ struct PaymentForm<Header: View>: View {
                 .foregroundStyle(Palette.secondaryText.color)
             }
           }
-          Divider()
+          Hairline()
           CurrencyRow(currency: $draft.currency)
         }
       }
-    } extraButton: {
-      EmptyView()
     }
   }
 }
@@ -357,23 +349,19 @@ private struct AmountForm: View {
   var body: some View {
     let text = amount ?? model.format.editable(period.amount.amount, period.amount.currency.minorDigits)
     let value = model.format.decimal(from: text)
-    EntryPage(header: EmptyView(), saveTitle: "Save amount", isReady: (value ?? 0) > 0) {
+    EntryPage(saveTitle: "Save amount", isReady: (value ?? 0) > 0) {
       guard let value else { return }
       await model.save(
         [payment.change(period, to: Money(value, period.amount.currency))], notice: String(localized: "Amount changed for this time"),
         haptic: .success, closing: dismiss)
     } content: {
-      Card {
-        VStack(alignment: .leading, spacing: Spacing.s) {
-          MoneyField(title: String(localized: "Amount"), text: Binding { text } set: { amount = $0 }, currency: period.amount.currency)
-            .focused($isFocused)
-          Text("Only for \(model.format.fullDay(period.dueOn)). Later payments stay at \(model.format.money(payment.amount)).")
-            .font(.footnote)
-            .foregroundStyle(Palette.secondaryText.color)
-        }
+      VStack(alignment: .leading, spacing: Spacing.xs) {
+        HeroMoneyField(title: String(localized: "Amount"), text: Binding { text } set: { amount = $0 }, currency: period.amount.currency)
+          .focused($isFocused)
+        Text("Only for \(model.format.fullDay(period.dueOn)). Later payments stay at \(model.format.money(payment.amount)).")
+          .font(.footnote)
+          .foregroundStyle(Palette.secondaryText.color)
       }
-    } extraButton: {
-      EmptyView()
     }
     .onAppear { isFocused = true }
     .presentationDetents([.medium, .large])

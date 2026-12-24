@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// A fuel tank, gas cylinder or battery that fills as the amount is typed.
+/// A slim level that rises as the amount is typed. The symbol says whether it is fuel, gas or charge.
 public struct TankView: View {
   public enum Kind: Sendable { case tank, cylinder, battery }
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @ScaledMetric(relativeTo: .footnote) private var symbolWidth = 18.0
   private let kind: Kind
   private let level: Double
+
+  private static let width: CGFloat = 10
 
   /// - Parameter level: From 0, empty, to 1, full.
   public init(_ kind: Kind, level: Double) {
@@ -15,20 +18,26 @@ public struct TankView: View {
   }
 
   public var body: some View {
-    let body = TankShape(kind: kind)
-    ZStack {
-      body.fill(Palette.secondaryText.color.opacity(0.14))
-      Liquid(level: level, color: Palette.liquid.color).clipShape(body)
-      body.stroke(Palette.secondaryText.color.opacity(0.55), lineWidth: 2)
-      GeometryReader { geometry in
-        Image(systemName: symbol)
-          .font(.title3)
-          .foregroundStyle(level > 0.38 ? Color(Palette.text.light) : Palette.secondaryText.color)
-          .position(x: geometry.size.width / 2, y: geometry.size.height * 0.76)
-      }
+    VStack(spacing: Spacing.xs) {
+      Capsule()
+        .fill(Palette.raised.color)
+        .overlay {
+          GeometryReader { geometry in
+            // Never shorter than it is wide, so the first drop already looks like a level.
+            let height = level > 0 ? max(geometry.size.height * level, Self.width) : 0
+            Capsule()
+              .fill(Palette.data.color)
+              .frame(height: height)
+              .frame(maxHeight: .infinity, alignment: .bottom)
+          }
+        }
+        .frame(width: Self.width)
+      Image(systemName: symbol)
+        .font(.footnote)
+        .foregroundStyle(level > 0 ? Palette.data.color : Palette.textSecondary.color)
+        .frame(width: symbolWidth)
     }
-    .animation(Motion.count.animation(reduceMotion: reduceMotion), value: level)
-    .aspectRatio(0.62, contentMode: .fit)
+    .animation(Motion.move.animation(reduceMotion: reduceMotion), value: level)
     .accessibilityHidden(true)
   }
 
@@ -38,23 +47,5 @@ public struct TankView: View {
     case .cylinder: "flame.fill"
     case .battery: "bolt.fill"
     }
-  }
-}
-
-private struct TankShape: Shape {
-  let kind: TankView.Kind
-
-  func path(in rect: CGRect) -> Path {
-    let cap = rect.height * 0.07
-    let body = CGRect(x: rect.minX, y: rect.minY + cap, width: rect.width, height: rect.height - cap)
-    let (capWidth, capX, radius): (CGFloat, CGFloat, CGFloat) =
-      switch kind {
-      case .tank: (rect.width * 0.30, rect.minX + rect.width * 0.58, rect.width * 0.18)
-      case .cylinder: (rect.width * 0.26, rect.midX - rect.width * 0.13, rect.width * 0.42)
-      case .battery: (rect.width * 0.40, rect.midX - rect.width * 0.20, rect.width * 0.14)
-      }
-    let neck = CGRect(x: capX, y: rect.minY, width: capWidth, height: cap * 2)
-    return Path(roundedRect: body, cornerRadius: radius)
-      .union(Path(roundedRect: neck, cornerRadius: cap * 0.5))
   }
 }

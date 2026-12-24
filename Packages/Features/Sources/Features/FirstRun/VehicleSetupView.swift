@@ -2,172 +2,227 @@ import DesignSystem
 import SwiftUI
 import VehicleCore
 
-/// Describes a new vehicle in two short steps. The vehicle on screen changes with every choice.
+/// Describes a new vehicle in one scene. The vehicle stays on stage, and only the panel below it changes.
 struct VehicleSetupView: View {
-  private enum Step { case look, details }
+  private enum Step: Int, CaseIterable { case type, paint, energy, details }
 
   @Environment(GarageModel.self) private var model
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @ScaledMetric(relativeTo: .title2) private var panelHeight = 252.0
+  @AccessibilityFocusState private var isTitleFocused: Bool
+  @FocusState private var focus: DetailsStep.Field?
   @State private var draft: VehicleDraft?
-  @State private var step = Step.look
-  @State private var isSaving = false
+  @State private var step = Step.type
+  @State private var goesForward = true
+  /// The panel has left and the vehicle is on its way to its place in the garage.
+  @State private var isLeaving = false
   let isFirst: Bool
 
   var body: some View {
     ZStack {
       if let draft { content(draft) }
     }
-    .onAppear { if draft == nil { draft = VehicleDraft(region: model.context.region, format: model.format) } }
+    .onAppear {
+      guard draft == nil else { return }
+      draft = VehicleDraft(region: model.context.region, format: model.format)
+      #if DEBUG
+        // `-step 2` opens the third panel, for screenshots.
+        step = Step(rawValue: UserDefaults.standard.integer(forKey: "step")) ?? .type
+      #endif
+    }
   }
 
   private func content(_ draft: VehicleDraft) -> some View {
     NavigationStack {
-      VStack(spacing: 0) {
-        SetupStage(draft: draft, title: step == .look ? "What do you drive?" : nil)
-          .frame(maxHeight: step == .look ? .infinity : 170)
-        Group {
-          switch step {
-          case .look: LookStep(draft: draft)
-          case .details: DetailsStep(draft: draft)
+      GeometryReader { proxy in
+        VStack(spacing: 0) {
+          CarStageView(type: draft.bodyType, paint: draft.paint, headlights: model.lights.level)
+            .id(draft.bodyType)
+            .transition(.opacity)
+            .animation(Motion.move.animation(reduceMotion: reduceMotion), value: draft.bodyType)
+            .frame(height: stageHeight(proxy))
+            .accessibilityElement()
+            .accessibilityLabel(draft.suggestedName)
+          if !isLeaving {
+            panel(draft).transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
           }
         }
-        .frame(maxHeight: step == .details ? .infinity : nil)
-        .background(Palette.background.color)
+        .frame(maxHeight: .infinity, alignment: .top)
       }
-      .background(alignment: .top) { Palette.canvas.color.ignoresSafeArea() }
-      .animation(Motion.move.animation(reduceMotion: reduceMotion), value: step)
+      .background(Palette.canvas.color.ignoresSafeArea())
       .bottomBar {
-        switch step {
-        case .look: Button("Next") { step = .details }.buttonStyle(.primary)
-        case .details:
-          Button("Add to garage") { Task { await save(draft) } }
-            .buttonStyle(.primary).disabled(!draft.isComplete || isSaving)
-        }
+        if !isLeaving { mainButton(draft).transition(.opacity) }
       }
-      .toolbar {
-        if step == .details {
-          ToolbarItem(placement: .topBarLeading) { Button("Back", systemImage: "chevron.backward") { step = .look } }
-        } else if !isFirst {
-          CloseButton()
-        }
-      }
+      .toolbar { bar }
       .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-      .navigationTitle(step == .details ? "Tell us a little more" : "")
       .navigationBarTitleDisplayMode(.inline)
     }
-    .interactiveDismissDisabled(step == .details)
+    .interactiveDismissDisabled(step != .type)
   }
 
-  private func save(_ draft: VehicleDraft) async {
-    guard let vehicle = draft.vehicle(at: model.context.moment) else { return }
-    isSaving = true
-    model.preferences.vehicleOnStage = vehicle.id
-    if await model.save([vehicle]) { dismiss() }
-    isSaving = false
+  private func stageHeight(_ proxy: GeometryProxy) -> CGFloat {
+    let page = proxy.size.height
+    // The insets count too: they hold the keyboard, which is on its way out.
+    if isLeaving { return StageView.height(in: page + proxy.safeAreaInsets.bottom - Self.tabBar) }
+    // Typing needs the room more than the vehicle does.
+    if step == .details { return min(max(page * 0.36, 96), 200) }
+    return max(page - panelHeight, page * 0.34)
   }
-}
 
-private struct SetupStage: View {
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  let draft: VehicleDraft
-  let title: LocalizedStringKey?
+  /// What the tab bar takes from the bottom once the garage is there.
+  private static let tabBar: CGFloat = 83
 
-  var body: some View {
-    VStack(spacing: 0) {
-      if let title {
+  // MARK: Bars
+
+  @ToolbarContentBuilder private var bar: some ToolbarContent {
+    if step != .type, !isLeaving {
+      ToolbarItem(placement: .topBarLeading) { Button("Back", systemImage: "chevron.backward") { move(to: step.rawValue - 1) } }
+    } else if !isFirst, !isLeaving {
+      CloseButton()
+    }
+    // Stays until the end, only unseen. Without any item the bar would go, and the vehicle would jump up.
+    ToolbarItem(placement: .principal) { progress.opacity(isLeaving ? 0 : 1).accessibilityHidden(isLeaving) }
+  }
+
+  private var progress: some View {
+    HStack(spacing: Spacing.xxs) {
+      ForEach(Step.allCases, id: \.self) { each in
+        Capsule()
+          .fill(each.rawValue <= step.rawValue ? Palette.textPrimary.color : Palette.textSecondary.color.opacity(0.3))
+          .frame(width: 26, height: 4)
+      }
+    }
+    .accessibilityElement()
+    .accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
+  }
+
+  private func mainButton(_ draft: VehicleDraft) -> some View {
+    Button(step == .details ? "Add to garage" : "Next") {
+      if step == .details { Task { await finish(draft) } } else { move(to: step.rawValue + 1) }
+    }
+    .buttonStyle(.primary)
+    .disabled(step == .details && !draft.isComplete)
+  }
+
+  // MARK: Panel
+
+  private func panel(_ draft: VehicleDraft) -> some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: Spacing.m) {
         Text(title)
-          .font(.largeTitle.bold())
-          .multilineTextAlignment(.center)
-          .minimumScaleFactor(0.6)
-          .padding(.horizontal, Spacing.m)
+          .font(.title2.weight(.semibold))
           .accessibilityAddTraits(.isHeader)
+          .accessibilityFocused($isTitleFocused)
+        choices(draft)
       }
-      CarStageView(type: draft.bodyType, paint: draft.paint)
-        .id(draft.bodyType)
-        .transition(.opacity)
-        .animation(Motion.move.animation(reduceMotion: reduceMotion), value: draft.bodyType)
-        .accessibilityElement()
-        .accessibilityLabel(draft.suggestedName)
+      .padding(.horizontal, Spacing.margin)
+      .padding(.vertical, Spacing.s)
+      .frame(maxWidth: 640)
+      .frame(maxWidth: .infinity)
+      .id(step)
+      .transition(panelTransition)
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    .scrollDismissesKeyboard(.interactively)
+    .clipped()
+  }
+
+  @ViewBuilder private func choices(_ draft: VehicleDraft) -> some View {
+    @Bindable var draft = draft
+    switch step {
+    case .type: BodyTypePicker(selection: $draft.bodyType)
+    case .paint: PaintPicker(selection: $draft.paint)
+    case .energy:
+      EnergyTiles(selection: Binding { draft.primary } set: { draft.choose($0) })
+      Text("A second fuel can be added later, in Vehicle details.").font(.footnote).foregroundStyle(Palette.textSecondary.color)
+    case .details: DetailsStep(draft: draft, focus: $focus)
+    }
+  }
+
+  private var title: LocalizedStringKey {
+    switch step {
+    case .type: "What do you drive?"
+    case .paint: "Which colour is it?"
+    case .energy: "What does it run on?"
+    case .details: "Tell us a little more"
+    }
+  }
+
+  private var panelTransition: AnyTransition {
+    guard !reduceMotion else { return .opacity }
+    let side: CGFloat = goesForward ? 48 : -48
+    return .asymmetric(insertion: .offset(x: side).combined(with: .opacity), removal: .offset(x: -side).combined(with: .opacity))
+  }
+
+  // MARK: Moving on
+
+  private func move(to next: Int) {
+    guard let next = Step(rawValue: next) else { return }
+    goesForward = next.rawValue > step.rawValue
+    withAnimation(Motion.move.animation(reduceMotion: reduceMotion)) { step = next }
+    isTitleFocused = true
+  }
+
+  /// The headlights come on while the vehicle settles where the garage shows it. Then the garage takes over.
+  private func finish(_ draft: VehicleDraft) async {
+    guard !isLeaving, let vehicle = draft.vehicle(at: model.context.moment) else { return }
+    focus = nil
+    withAnimation(Motion.move.animation(reduceMotion: reduceMotion)) { isLeaving = true }
+    model.lights.turnOn()
+    try? await Task.sleep(for: .seconds(Motion.count.duration))
+    model.preferences.vehicleOnStage = vehicle.id
+    if await model.save([vehicle]) {
+      dismiss()
+    } else {
+      model.lights.turnOff()
+      withAnimation(Motion.move.animation(reduceMotion: reduceMotion)) { isLeaving = false }
     }
   }
 }
 
-private struct LookStep: View {
-  @Bindable var draft: VehicleDraft
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: Spacing.m) {
-      BodyTypePicker(selection: $draft.bodyType, paint: draft.paint)
-      PaintPicker(selection: $draft.paint)
-    }
-    .padding(.vertical, Spacing.m)
-  }
-}
-
+/// All seven shapes at once. They are silver, so the only colour on screen is the vehicle on stage.
 struct BodyTypePicker: View {
-  @Environment(\.accent) private var accent
-  @ScaledMetric(relativeTo: .footnote) private var width = 104.0
   @Binding var selection: BodyType
-  let paint: RGB
 
   var body: some View {
-    ScrollViewReader { reader in
-      ScrollView(.horizontal) {
-        HStack(spacing: Spacing.xs) {
-          ForEach(BodyType.allCases, id: \.self) { type in
-            Button { selection = type } label: { tile(type) }
-              .buttonStyle(.plain)
-              .accessibilityAddTraits(selection == type ? .isSelected : [])
-              .id(type)
-          }
-        }
-        .padding(.horizontal, Spacing.m)
+    ChoiceGrid {
+      ForEach(BodyType.allCases, id: \.self) { type in
+        Button { selection = type } label: { tile(type) }
+          .buttonStyle(.plain)
+          .accessibilityAddTraits(selection == type ? .isSelected : [])
       }
-      .scrollIndicators(.hidden)
-      .onAppear { reader.scrollTo(selection) }
     }
     .haptic(.selection, trigger: selection)
   }
 
   private func tile(_ type: BodyType) -> some View {
     VStack(spacing: Spacing.xxs) {
-      VehicleArt(type, paint: paint).frame(width: width - Spacing.m)
+      VehicleArt(type, paint: Paint.silver.rgb).padding(.horizontal, Spacing.xxs)
       Text(type.name).font(.footnote.weight(selection == type ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.7)
     }
     .padding(Spacing.xs)
-    .frame(width: width)
-    .background(Palette.card.color, in: .rect(cornerRadius: Radius.control))
-    .overlay {
-      RoundedRectangle(cornerRadius: Radius.control).strokeBorder(accent, lineWidth: 2.5).opacity(selection == type ? 1 : 0)
-    }
-    .contentShape(.rect)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .tile(isSelected: selection == type)
   }
 }
 
 struct PaintPicker: View {
-  @Environment(\.accent) private var accent
   @Binding var selection: RGB
 
+  private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.xs), count: 5)
+
   var body: some View {
-    ScrollViewReader { reader in
-      ScrollView(.horizontal) {
-        HStack(spacing: Spacing.xs) {
-          ForEach(Paint.allCases, id: \.self) { paint in
-            Button { selection = paint.rgb } label: { swatch(paint) }
-              .buttonStyle(.plain)
-              .accessibilityLabel(paint.name)
-              .accessibilityAddTraits(selection == paint.rgb ? .isSelected : [])
-              .id(paint)
-          }
-          ColorPicker("Another colour", selection: custom, supportsOpacity: false)
-            .labelsHidden()
-            .frame(width: minimumTouchTarget, height: minimumTouchTarget)
-        }
-        .padding(.horizontal, Spacing.m)
+    LazyVGrid(columns: columns, spacing: Spacing.xs) {
+      ForEach(Paint.allCases, id: \.self) { paint in
+        Button { selection = paint.rgb } label: { swatch(paint) }
+          .buttonStyle(.plain)
+          .accessibilityLabel(paint.name)
+          .accessibilityAddTraits(selection == paint.rgb ? .isSelected : [])
       }
-      .scrollIndicators(.hidden)
-      .onAppear { reader.scrollTo(Paint.allCases.first { $0.rgb == selection }) }
+      ColorPicker("Another colour", selection: custom, supportsOpacity: false)
+        .labelsHidden()
+        .frame(minWidth: minimumTouchTarget, minHeight: minimumTouchTarget)
     }
     .haptic(.selection, trigger: selection)
   }
@@ -175,10 +230,10 @@ struct PaintPicker: View {
   private func swatch(_ paint: Paint) -> some View {
     Circle()
       .fill(Color(paint.rgb))
-      .strokeBorder(Palette.secondaryText.color.opacity(0.35), lineWidth: 1)
+      .strokeBorder(Palette.textSecondary.color.opacity(0.35), lineWidth: 1)
       .padding(5)
-      .overlay { Circle().strokeBorder(accent, lineWidth: 2.5).opacity(selection == paint.rgb ? 1 : 0) }
-      .frame(width: minimumTouchTarget, height: minimumTouchTarget)
+      .overlay { Circle().strokeBorder(Palette.textPrimary.color, lineWidth: 2).opacity(selection == paint.rgb ? 1 : 0) }
+      .frame(width: minimumTouchTarget + Spacing.xxs, height: minimumTouchTarget + Spacing.xxs)
       .contentShape(.circle)
   }
 
@@ -190,62 +245,63 @@ struct PaintPicker: View {
   }
 }
 
+private struct EnergyTiles: View {
+  @Binding var selection: EnergySource
+
+  var body: some View {
+    ChoiceGrid(columns: 3) {
+      ForEach(EnergySource.allCases, id: \.self) { source in
+        ChoiceTile(name: source.name, symbol: source.symbol, isSelected: selection == source) { selection = source }
+      }
+    }
+    .haptic(.selection, trigger: selection)
+  }
+}
+
 private struct DetailsStep: View {
-  @Environment(GarageModel.self) private var model
+  enum Field { case name, odometer, make, model, year }
+
   @Bindable var draft: VehicleDraft
-  @FocusState private var focus: Field?
+  @FocusState.Binding var focus: Field?
   @State private var showsUnits = false
   @State private var showsMore = false
 
-  private enum Field { case name, odometer, make, model, year }
-
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: Spacing.m) {
-        Card {
-          VStack(alignment: .leading, spacing: Spacing.m) {
-            NumberField(
-              title: String(localized: "Odometer now"), text: $draft.odometer, unit: draft.distanceUnit.symbol, font: .heroNumber
-            )
-            .focused($focus, equals: .odometer)
-            .onTapGesture { focus = .odometer }
-            Divider()
-            LabeledField("Name") {
-              TextField("Name", text: $draft.name, prompt: Text(draft.suggestedName))
-                .focused($focus, equals: .name)
-                .textInputAutocapitalization(.words)
-                .submitLabel(.next)
-                .onSubmit { focus = .odometer }
-            }
-          }
-        }
-        EnergyPicker(title: "It runs on", selection: Binding { draft.primary } set: { draft.choose($0) })
-        HStack(spacing: Spacing.xs) {
-          Text(unitsLine).font(.subheadline).foregroundStyle(Palette.secondaryText.color)
-          Spacer(minLength: 0)
-          Button("Change") { showsUnits = true }.font(.subheadline.weight(.semibold)).buttonStyle(.quiet)
-        }
-        DisclosureGroup(isExpanded: $showsMore) {
-          Card {
-            VStack(alignment: .leading, spacing: Spacing.s) {
-              LabeledField("Make") { TextField("Make", text: $draft.make, prompt: Text("Optional")).focused($focus, equals: .make) }
-              Divider()
-              LabeledField("Model") { TextField("Model", text: $draft.model, prompt: Text("Optional")).focused($focus, equals: .model) }
-              Divider()
-              LabeledField("Year") {
-                TextField("Year", text: $draft.year, prompt: Text("Optional")).keyboardType(.numberPad).focused($focus, equals: .year)
-              }
-            }
-          }
-          .padding(.top, Spacing.xs)
-        } label: {
-          Text("Make, model and year").frame(minHeight: minimumTouchTarget)
-        }
-        .font(.subheadline)
+    VStack(alignment: .leading, spacing: Spacing.m) {
+      HeroField(title: String(localized: "Odometer now"), text: $draft.odometer, unit: draft.distanceUnit.symbol)
+        .focused($focus, equals: .odometer)
+        .onTapGesture { focus = .odometer }
+      Hairline()
+      LabeledField("Name") {
+        TextField("Name", text: $draft.name, prompt: Text(draft.suggestedName))
+          .focused($focus, equals: .name)
+          .textInputAutocapitalization(.words)
+          .submitLabel(.next)
+          .onSubmit { focus = .odometer }
       }
-      .padding(Spacing.m)
+      Hairline()
+      HStack(spacing: Spacing.xs) {
+        Text(unitsLine).font(.subheadline).foregroundStyle(Palette.textSecondary.color)
+        Spacer(minLength: 0)
+        Button("Change") { showsUnits = true }.font(.subheadline.weight(.semibold)).buttonStyle(.quiet)
+      }
+      Hairline()
+      DisclosureGroup(isExpanded: $showsMore) {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+          LabeledField("Make") { TextField("Make", text: $draft.make, prompt: Text("Optional")).focused($focus, equals: .make) }
+          Hairline()
+          LabeledField("Model") { TextField("Model", text: $draft.model, prompt: Text("Optional")).focused($focus, equals: .model) }
+          Hairline()
+          LabeledField("Year") {
+            TextField("Year", text: $draft.year, prompt: Text("Optional")).keyboardType(.numberPad).focused($focus, equals: .year)
+          }
+        }
+        .padding(.top, Spacing.xs)
+      } label: {
+        Text("Make, model and year").frame(minHeight: minimumTouchTarget)
+      }
+      .font(.subheadline)
     }
-    .scrollDismissesKeyboard(.interactively)
     .onAppear { focus = .odometer }
     .sheet(isPresented: $showsUnits) { UnitsSheet(draft: draft) }
   }

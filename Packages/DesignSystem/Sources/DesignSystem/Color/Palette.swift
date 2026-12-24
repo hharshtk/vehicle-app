@@ -64,7 +64,6 @@ public enum Palette {
   public static let documents = textSecondary
   public static let cleaning = textSecondary
   public static let accessories = textSecondary
-  static let liquid = data
 }
 
 /// The app's accent, taken from the vehicle's paint.

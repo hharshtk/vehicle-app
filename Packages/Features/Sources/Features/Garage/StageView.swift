@@ -8,14 +8,24 @@ struct StageView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let snapshot: VehicleSnapshot
 
+  /// Shared with vehicle setup, which ends exactly here.
+  static func height(in page: CGFloat) -> CGFloat { min(max(page * 0.38, 200), 370) }
+
   var body: some View {
     CarStageView(
-      type: snapshot.vehicle.bodyType, paint: snapshot.paint, dust: snapshot.visibleDust,
+      type: snapshot.vehicle.bodyType, paint: snapshot.paint, dust: snapshot.visibleDust, headlights: model.lights.level,
       active: router.tab == .garage && router.sheet == nil, collapsesOnScroll: true
     )
     .id(snapshot.id)
     .transition(.opacity)
     .animation(Motion.move.animation(reduceMotion: reduceMotion), value: snapshot.id)
+    // A new vehicle arrives with its headlights on. They go off once the garage has settled, because an animation
+    // that starts with the first layout would move everything in it.
+    .task {
+      guard model.lights.level > 0 else { return }
+      try? await Task.sleep(for: .seconds(Motion.count.duration))
+      model.lights.turnOff()
+    }
     .contentShape(.rect)
     .onTapGesture { router.sheet = .vehicle(snapshot.id) }
     .accessibilityElement()

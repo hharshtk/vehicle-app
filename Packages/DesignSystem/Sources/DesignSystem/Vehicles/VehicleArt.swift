@@ -43,6 +43,12 @@ public struct VehicleArt: View, Animatable {
   /// Where the ground is, as a share of the height.
   nonisolated public static let groundLine = VehicleBlueprint.ground / VehicleBlueprint.canvas.height
 
+  /// Where the headlight is, for light that reaches beyond the drawing.
+  nonisolated public static func headlight(of body: BodyType) -> UnitPoint {
+    let lamp = VehicleBlueprint.of(body).headlight.boundingRect
+    return UnitPoint(x: lamp.midX / VehicleBlueprint.canvas.width, y: lamp.midY / VehicleBlueprint.canvas.height)
+  }
+
   var blueprint: VehicleBlueprint { .of(bodyType) }
 
   public var body: some View {

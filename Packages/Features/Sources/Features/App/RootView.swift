@@ -9,9 +9,12 @@ extension RootView {
 /// The whole app. The app target only creates the model and shows this.
 public struct RootView: View {
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var model: GarageModel
 
   public init(model: GarageModel) { _model = State(initialValue: model) }
+
+  private var isFirstRun: Bool { model.vehicles.isEmpty && model.garage.archived.isEmpty }
 
   public var body: some View {
     @Bindable var model = model
@@ -21,13 +24,19 @@ public struct RootView: View {
       case .loading: SlowLoadingView()
       case .failed: OpenFailedView()
       case .ready:
-        if model.vehicles.isEmpty && model.garage.archived.isEmpty {
+        if isFirstRun {
+          // Setup ends with the vehicle where the garage shows it, so only the words around it fade.
+          // The animation belongs to the fade alone: around both, it would also slide the garage into place. The garage
+          // needs a moment to draw itself before it shows through.
           VehicleSetupView(isFirst: true)
+            .transition(.asymmetric(insertion: .identity, removal: .opacity.animation(Motion.move.animation(reduceMotion: reduceMotion).delay(0.1))))
+            .zIndex(1)
         } else {
-          MainTabs()
+          MainTabs().transition(.identity)
         }
       }
     }
+    .toggleStyle(SwitchStyle())
     .foregroundStyle(Palette.text.color)
     .tint(Palette.textPrimary.color)
     .environment(model)

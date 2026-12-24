@@ -3,7 +3,7 @@ import SwiftUI
 import VehicleCore
 
 /// Saves a service or another cost, new or edited.
-struct ExpenseEntry<Header: View>: View {
+struct ExpenseEntry: View {
   @Environment(GarageModel.self) private var model
   @Environment(\.dismiss) private var dismiss
   @State private var draft: ExpenseDraft?
@@ -11,20 +11,17 @@ struct ExpenseEntry<Header: View>: View {
   let kind: AddKind
   var plan: ServicePlan?
   let item: LogItem?
-  let header: Header
 
   var body: some View {
     ZStack {
       if let draft {
-        EntryPage(header: header, saveTitle: saveTitle(draft), isReady: draft.isReady) {
+        EntryPage(saveTitle: saveTitle(draft), isReady: draft.isReady) {
           let records = draft.records()
           guard let id = records.first?.id else { return }
           await model.save(
             records, photo: draft.photo.change(for: id, .expense), notice: savedText(draft), haptic: .success, closing: dismiss)
         } content: {
           ExpenseForm(draft: draft)
-        } extraButton: {
-          EmptyView()
         }
       }
     }
@@ -55,24 +52,25 @@ private struct ExpenseForm: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.m) {
+      HeroMoneyField(title: String(localized: "Amount"), text: $draft.amount, currency: draft.currency)
+        .focused($isTypingAmount)
+        .onTapGesture { isTypingAmount = true }
       if draft.isService {
         JobPicker(draft: draft)
-        amount
         Card { OdometerInputView(input: draft.odometer) }
       } else {
-        amount
         CategoryPicker(selection: $draft.category)
       }
       Card {
         VStack(alignment: .leading, spacing: Spacing.s) {
           if !draft.isService {
             LabeledField("What was it?") { TextField("What was it?", text: $draft.title, prompt: Text(categoryName)) }
-            Divider()
+            Hairline()
           }
           LabeledField(draft.isService ? "Workshop" : "Paid to") {
             TextField(draft.isService ? "Workshop" : "Paid to", text: $draft.vendor, prompt: Text("Optional")).textInputAutocapitalization(.words)
           }
-          Divider()
+          Hairline()
           DatePicker("Date", selection: $draft.date, in: ...model.context.now())
         }
       }
@@ -82,11 +80,11 @@ private struct ExpenseForm: View {
           Card {
             VStack(alignment: .leading, spacing: Spacing.s) {
               OptionalDayRow(title: "Warranty ends", day: $draft.warrantyEnds, suggestion: model.context.today.adding(months: 12))
-              Divider()
+              Hairline()
               PhotoRow(input: draft.photo)
-              Divider()
+              Hairline()
               LabeledField("Note") { TextField("Note", text: $draft.note, prompt: Text("Optional"), axis: .vertical) }
-              Divider()
+              Hairline()
               CurrencyRow(currency: $draft.currency)
             }
           }
@@ -97,14 +95,6 @@ private struct ExpenseForm: View {
       }
     }
     .onAppear { if !draft.isEditing && !draft.isService { isTypingAmount = true } }
-  }
-
-  private var amount: some View {
-    Card {
-      MoneyField(title: String(localized: "Amount"), text: $draft.amount, currency: draft.currency)
-        .focused($isTypingAmount)
-        .onTapGesture { isTypingAmount = true }
-    }
   }
 
   private var categoryName: String { String(localized: model.style(.expense(draft.category)).name) }
@@ -123,7 +113,7 @@ private struct JobPicker: View {
       ChoiceGrid {
         ForEach(draft.jobs) { job in
           ChoiceTile(
-            name: job.name, symbol: job.item.symbol, color: Palette.service.color, isSelected: draft.chosen.contains(job)
+            name: job.name, symbol: job.item.symbol, isSelected: draft.chosen.contains(job)
           ) { draft.toggle(job) }
         }
         ChoiceTile(name: String(localized: "Other"), symbol: "plus", isSelected: false) { isNaming = true }
@@ -160,7 +150,7 @@ struct CategoryPicker: View {
       ForEach(Self.usual + model.contents.categories.map { .custom($0.id) }, id: \.self) { category in
         let style = model.style(.expense(category))
         ChoiceTile(
-          name: String(localized: style.name), symbol: style.symbol, color: style.color.color, isSelected: selection == category
+          name: String(localized: style.name), symbol: style.symbol, isSelected: selection == category
         ) { selection = category }
       }
       ChoiceTile(name: String(localized: "New"), symbol: "plus", isSelected: false) { isNaming = true }

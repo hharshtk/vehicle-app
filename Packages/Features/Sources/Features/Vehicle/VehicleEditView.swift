@@ -22,10 +22,11 @@ struct VehicleEditView: View {
     return GarageForm {
       Section {
         VStack(spacing: Spacing.m) {
-          BodyTypePicker(selection: $draft.bodyType, paint: draft.paint)
+          CarStageView(type: draft.bodyType, paint: draft.paint).frame(height: 190)
+          BodyTypePicker(selection: $draft.bodyType)
           PaintPicker(selection: $draft.paint)
         }
-        .listRowInsets(EdgeInsets(top: Spacing.m, leading: 0, bottom: Spacing.m, trailing: 0))
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: Spacing.m, trailing: 0))
         .listRowBackground(Color.clear)
       }
       Section {

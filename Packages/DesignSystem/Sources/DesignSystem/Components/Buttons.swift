@@ -28,9 +28,8 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
   public static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
 }
 
-/// A choice in a row of choices.
+/// A choice in a row of choices. The chosen one gets an outline and heavier text, so it is never mistaken for the main button.
 public struct ChipStyle: ButtonStyle {
-  @Environment(\.accent) private var accent
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   private let isSelected: Bool
   private let resting: ThemeColor
@@ -46,8 +45,9 @@ public struct ChipStyle: ButtonStyle {
       .font(.subheadline.weight(isSelected ? .semibold : .regular))
       .padding(.horizontal, Spacing.m)
       .frame(minHeight: minimumTouchTarget)
-      .foregroundStyle(isSelected ? Palette.canvas.color : Palette.text.color)
-      .background(isSelected ? accent : resting.color, in: .capsule)
+      .foregroundStyle(isSelected ? Palette.textPrimary.color : Palette.textSecondary.color)
+      .background(isSelected ? Palette.raised.color : resting.color, in: .capsule)
+      .overlay { Capsule().strokeBorder(Palette.textPrimary.color, lineWidth: 1.5).opacity(isSelected ? 1 : 0) }
       .opacity(configuration.isPressed ? 0.7 : 1)
       .animation(Motion.tap.animation(reduceMotion: reduceMotion), value: isSelected)
       .contentShape(.capsule)
@@ -98,8 +98,7 @@ public struct RowActionStyle: ButtonStyle {
       .foregroundStyle(accent)
       .padding(.horizontal, Spacing.m)
       .frame(minWidth: 68, minHeight: 36)
-      // A tinted fill would lower the contrast of the text, so the shape is an outline.
-      .overlay { Capsule().strokeBorder(accent.opacity(0.4), lineWidth: 1.5) }
+      .background(Palette.raised.color, in: .capsule)
       .scaleEffect(configuration.isPressed && !reduceMotion ? 0.95 : 1)
       .opacity(configuration.isPressed ? 0.7 : 1)
       .animation(Motion.tap.animation(reduceMotion: reduceMotion), value: configuration.isPressed)

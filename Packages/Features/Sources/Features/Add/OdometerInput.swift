@@ -81,16 +81,23 @@ final class OdometerInput {
 /// The odometer field with the last reading, the distance since then and help when they do not fit.
 struct OdometerInputView: View {
   @Environment(GarageModel.self) private var model
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Bindable var input: OdometerInput
   @FocusState private var isFocused: Bool
+  /// The number this form is about, rather than one line among others.
+  var isHero = false
   var focusesFirst = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: Spacing.xs) {
-      NumberField(
-        title: input.isRequired ? String(localized: "Odometer") : String(localized: "Odometer (optional)"),
-        text: $input.text, unit: input.unit.symbol, prompt: prompt, font: .heroNumber
-      )
+    let title = input.isRequired ? String(localized: "Odometer") : String(localized: "Odometer (optional)")
+    VStack(alignment: .leading, spacing: isHero ? 0 : Spacing.xxs) {
+      Group {
+        if isHero {
+          HeroField(title: title, text: $input.text, unit: input.unit.symbol, prompt: prompt)
+        } else {
+          NumberRow(title: title, text: $input.text, unit: input.unit.symbol, prompt: prompt)
+        }
+      }
       .focused($isFocused)
       .onTapGesture { isFocused = true }
       if input.problem == nil {
@@ -120,7 +127,7 @@ struct OdometerInputView: View {
       }
       .font(.subheadline)
       .foregroundStyle(Palette.secondaryText.color)
-      .animation(.default, value: input.since)
+      .animation(Motion.count.animation(reduceMotion: reduceMotion), value: input.since)
     }
   }
 
@@ -138,15 +145,15 @@ struct OdometerInputView: View {
         }
         .font(.subheadline)
         if input.isReplaced {
-          AdaptiveRow {
-            NumberField(title: String(localized: "Old odometer ended at"), text: $input.oldFinal, unit: input.unit.symbol)
-            NumberField(title: String(localized: "New one started at"), text: $input.newStart, unit: input.unit.symbol)
+          VStack(spacing: Spacing.xs) {
+            NumberRow(title: String(localized: "Old odometer ended at"), text: $input.oldFinal, unit: input.unit.symbol)
+            NumberRow(title: String(localized: "New one started at"), text: $input.newStart, unit: input.unit.symbol)
           }
           Button("It was not replaced") { input.isReplaced = false }.font(.subheadline).buttonStyle(.quiet)
         } else {
           HStack(spacing: Spacing.xs) {
-            Button("Fix the reading") { isFocused = true }.buttonStyle(.chip(isSelected: true))
-            Button("Odometer was replaced") { input.isReplaced = true }.buttonStyle(.chip(isSelected: false))
+            Button("Fix the reading") { isFocused = true }.buttonStyle(.rowAction)
+            Button("Odometer was replaced") { input.isReplaced = true }.buttonStyle(.rowAction)
           }
         }
       }

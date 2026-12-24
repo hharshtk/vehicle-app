@@ -15,8 +15,9 @@ struct AddSheet: View {
     NavigationStack {
       Group {
         if let vehicle = model.vehicle(vehicleID) ?? model.current {
-          EntryForm(kind: kind, vehicle: vehicle, item: nil) { KindPicker(selection: $kind, isElectric: vehicle.vehicle.primaryEnergy == .electric) }
+          EntryForm(kind: kind, vehicle: vehicle, item: nil)
             .id("\(kind.rawValue)-\(vehicle.id)")
+            .safeAreaBar(edge: .top) { KindPicker(selection: $kind, isElectric: vehicle.vehicle.primaryEnergy == .electric) }
             .toolbar { if model.vehicles.count > 1 { vehicleMenu(vehicle) } }
         } else {
           ContentUnavailableView("Add a vehicle first", systemImage: "car")
@@ -53,7 +54,7 @@ struct EditSheet: View {
   var body: some View {
     NavigationStack {
       if let vehicle = model.vehicle(item.vehicleID) {
-        EntryForm(kind: item.addKind, vehicle: vehicle, item: item) { EmptyView() }
+        EntryForm(kind: item.addKind, vehicle: vehicle, item: item)
           .background(Palette.background.color)
           .navigationTitle("Edit")
           .navigationBarTitleDisplayMode(.inline)
@@ -73,27 +74,46 @@ extension LogItem {
   }
 }
 
+/// All kinds of entry at once, at equal width. It stays in place while the form scrolls.
 private struct KindPicker: View {
-  @Environment(\.accent) private var accent
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Namespace private var highlight
   @Binding var selection: AddKind
   let isElectric: Bool
 
   var body: some View {
-    ScrollViewReader { reader in
-      ScrollView(.horizontal) {
-        HStack(spacing: Spacing.xs) {
-          ForEach(AddKind.allCases) { kind in
-            Button { selection = kind } label: { Label(name(kind), systemImage: symbol(kind)) }
-              .buttonStyle(.chip(isSelected: selection == kind))
-              .id(kind)
-          }
-        }
-        .padding(.horizontal, Spacing.m)
+    HStack(spacing: Spacing.xxs) {
+      ForEach(AddKind.allCases) { kind in
+        Button { selection = kind } label: { label(kind) }
+          .buttonStyle(.plain)
+          .accessibilityAddTraits(selection == kind ? .isSelected : [])
       }
-      .scrollIndicators(.hidden)
-      .onAppear { reader.scrollTo(selection, anchor: .center) }
     }
+    // Five equal columns have no room for larger text. A long press shows the name in large.
+    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    .padding(.horizontal, Spacing.m)
+    .padding(.bottom, Spacing.xs)
+    .frame(maxWidth: 640)
+    .animation(Motion.tap.animation(reduceMotion: reduceMotion), value: selection)
     .haptic(.selection, trigger: selection)
+  }
+
+  private func label(_ kind: AddKind) -> some View {
+    let isSelected = selection == kind
+    return VStack(spacing: Spacing.xxs) {
+      Image(systemName: symbol(kind)).font(.body).frame(height: 22)
+      Text(name(kind)).font(.caption.weight(isSelected ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.75)
+    }
+    .foregroundStyle(isSelected ? Palette.textPrimary.color : Palette.textSecondary.color)
+    .padding(.horizontal, 2)
+    .frame(maxWidth: .infinity, minHeight: 56)
+    .background {
+      if isSelected {
+        RoundedRectangle(cornerRadius: Radius.control).fill(Palette.raised.color).matchedGeometryEffect(id: "highlight", in: highlight)
+      }
+    }
+    .contentShape(.rect)
+    .accessibilityShowsLargeContentViewer { Label(name(kind), systemImage: symbol(kind)) }
   }
 
   private func name(_ kind: AddKind) -> LocalizedStringKey {
@@ -118,41 +138,47 @@ private struct KindPicker: View {
 }
 
 /// Holds the draft of one kind of entry and saves it.
-private struct EntryForm<Header: View>: View {
+private struct EntryForm: View {
   let kind: AddKind
   let vehicle: VehicleSnapshot
   let item: LogItem?
-  @ViewBuilder let header: Header
 
   var body: some View {
     switch kind {
-    case .fuel: FuelEntry(vehicle: vehicle, item: item, header: header)
-    case .odometer: OdometerEntry(vehicle: vehicle, item: item, header: header)
-    case .service, .expense: ExpenseEntry(vehicle: vehicle, kind: kind, item: item, header: header)
-    case .payment: PaymentEntry(vehicle: vehicle, header: header)
+    case .fuel: FuelEntry(vehicle: vehicle, item: item)
+    case .odometer: OdometerEntry(vehicle: vehicle, item: item)
+    case .service, .expense: ExpenseEntry(vehicle: vehicle, kind: kind, item: item)
+    case .payment: PaymentEntry(vehicle: vehicle)
     }
   }
 }
 
 /// The scrolling page and the save button that every entry form shares.
-struct EntryPage<Header: View, Content: View, Extra: View>: View {
-  let header: Header
+struct EntryPage<Content: View, Extra: View>: View {
   let saveTitle: LocalizedStringKey
   let isReady: Bool
   let save: () async -> Void
-  @ViewBuilder let content: Content
-  @ViewBuilder let extraButton: Extra
+  let content: Content
+  let extraButton: Extra
   @State private var isSaving = false
+
+  init(
+    saveTitle: LocalizedStringKey, isReady: Bool, save: @escaping () async -> Void, @ViewBuilder content: () -> Content,
+    @ViewBuilder extraButton: () -> Extra = { EmptyView() }
+  ) {
+    (self.saveTitle, self.isReady, self.save) = (saveTitle, isReady, save)
+    self.content = content()
+    self.extraButton = extraButton()
+  }
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: Spacing.m) {
-        header.padding(.horizontal, -Spacing.m)
-        content
-      }
-      .padding(Spacing.m)
-      .frame(maxWidth: 640)
-      .frame(maxWidth: .infinity)
+      VStack(alignment: .leading, spacing: Spacing.l) { content }
+        .padding(.horizontal, Spacing.margin)
+        .padding(.top, Spacing.s)
+        .padding(.bottom, Spacing.l)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
     }
     .scrollDismissesKeyboard(.interactively)
     .bottomBar {
@@ -172,24 +198,24 @@ struct EntryPage<Header: View, Content: View, Extra: View>: View {
   }
 }
 
-private struct FuelEntry<Header: View>: View {
+private struct FuelEntry: View {
   @Environment(GarageModel.self) private var model
   @Environment(\.dismiss) private var dismiss
   @State private var draft: FillDraft?
   @FocusState private var focus: FuelForm.Field?
+  @Environment(Router.self) private var router: Router?
   let vehicle: VehicleSnapshot
   let item: LogItem?
-  let header: Header
 
   var body: some View {
     ZStack {
       if let draft {
-        EntryPage(header: header, saveTitle: saveTitle(draft), isReady: draft.isReady) {
+        EntryPage(saveTitle: saveTitle(draft), isReady: draft.isReady) {
           let id = item?.id
           let records = draft.records()
           guard let owner = id ?? records.first?.id else { return }
           await model.save(
-            records, photo: draft.photo.change(for: owner, .energyEntry), notice: savedText(draft), haptic: .save,
+            records, photo: draft.photo.change(for: owner, .energyEntry), notice: savedText(draft), haptic: .success, onStage: isOnStage,
             closing: dismiss)
         } content: {
           FuelForm(draft: draft, focus: $focus)
@@ -201,6 +227,9 @@ private struct FuelEntry<Header: View>: View {
     }
     .onAppear { if draft == nil { draft = makeDraft() } }
   }
+
+  /// The vehicle can only answer while it is on screen. A correction in the log gets the usual message.
+  private var isOnStage: Bool { item == nil && router?.tab == .garage && model.current?.id == vehicle.id }
 
   /// The decimal pad has no return key, so this moves on. A repeat fill needs two fields.
   private var next: FuelForm.Field? {
@@ -229,25 +258,22 @@ private struct FuelEntry<Header: View>: View {
   }
 }
 
-private struct OdometerEntry<Header: View>: View {
+private struct OdometerEntry: View {
   @Environment(GarageModel.self) private var model
   @Environment(\.dismiss) private var dismiss
   @State private var input: OdometerInput?
   @State private var date = Date()
   let vehicle: VehicleSnapshot
   let item: LogItem?
-  let header: Header
 
   var body: some View {
     ZStack {
       if let input {
-        EntryPage(header: header, saveTitle: "Save reading", isReady: input.isReady) {
+        EntryPage(saveTitle: "Save reading", isReady: input.isReady) {
           await model.save(records(input), notice: String(localized: "Odometer updated"), haptic: .success, closing: dismiss)
         } content: {
-          Card { OdometerInputView(input: input, focusesFirst: item == nil) }
+          OdometerInputView(input: input, isHero: true, focusesFirst: item == nil)
           Card { DatePicker("Date", selection: $date, in: ...model.context.now()) }
-        } extraButton: {
-          EmptyView()
         }
         .onChange(of: date) { input.moment = Moment(date: date, timeZoneID: input.moment.timeZoneID) }
       }
@@ -296,7 +322,7 @@ private struct NextButtonStyle: ButtonStyle {
       .foregroundStyle(Palette.text.color)
       .padding(.horizontal, Spacing.l)
       .frame(minHeight: minimumTouchTarget + Spacing.xs)
-      .background(Palette.card.color, in: .capsule)
+      .background(Palette.raised.color, in: .capsule)
       .opacity(configuration.isPressed ? 0.7 : 1)
       .contentShape(.capsule)
   }
