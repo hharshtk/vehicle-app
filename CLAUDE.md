@@ -21,6 +21,7 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 - `scripts/test.sh` runs every package's tests at the same time, on the Mac. A few seconds.
 - `scripts/test-app.sh [UITests/ClassName]` runs the view model and screen tests on two simulators at the same time, then shuts down the ones it started (`KEEP=1` leaves them on). A few minutes.
 - `scripts/build.sh [Debug|Release]` builds the app for the simulator. Run one at a time: they share a build folder. Release treats warnings as errors.
+- `scripts/install.sh` builds the app, installs it over the old version on the owner's iPhone and opens it. Never uninstall the app: that erases the owner's entries.
 - `scripts/screenshots.sh <folder>` takes light, dark and largest-text screenshots. `SIMULATOR="iPhone Duo"` picks another device. Leave simulators the owner has running alone.
 - Logs go to `build/`, which git ignores.
 - The app name, bundle ID and team ID live only in `Config/App.xcconfig`.
