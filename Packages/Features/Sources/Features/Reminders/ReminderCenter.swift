@@ -97,8 +97,16 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
     -> UNNotificationPresentationOptions
   { [.banner, .list, .sound] }
 
-  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-    guard let payload = ReminderPayload(response.notification.request.content.userInfo) else { return }
-    await answer(payload, Button(rawValue: response.actionIdentifier))
+  /// Not the `async` version of this method: that one finishes on another thread, and then iOS ends the app.
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    let payload = ReminderPayload(response.notification.request.content.userInfo)
+    let button = Button(rawValue: response.actionIdentifier)
+    nonisolated(unsafe) let finish = completionHandler  // Called once, on the main thread.
+    Task { @MainActor [answer] in
+      if let payload { await answer(payload, button) }
+      finish()
+    }
   }
 }
