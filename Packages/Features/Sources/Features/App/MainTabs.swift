@@ -7,18 +7,19 @@ struct MainTabs: View {
 
   var body: some View {
     TabView(selection: Binding { router.tab } set: { router.select($0) }) {
-      Tab("Garage", systemImage: "car.fill", value: AppTab.garage) { GarageView() }
-      Tab("Log", systemImage: "list.bullet.rectangle.portrait.fill", value: AppTab.log) { LogView() }
-      Tab("Stats", systemImage: "chart.xyaxis.line", value: AppTab.stats) { StatsView() }
-      Tab("Due", systemImage: "calendar.badge.clock", value: AppTab.due) { DueView() }
+      Tab("Garage", systemImage: "car.fill", value: AppTab.garage) { GarageView().tint(Palette.textPrimary.color) }
+      Tab("Log", systemImage: "list.bullet.rectangle.portrait.fill", value: AppTab.log) { LogView().tint(Palette.textPrimary.color) }
+      Tab("Stats", systemImage: "chart.xyaxis.line", value: AppTab.stats) { StatsView().tint(Palette.textPrimary.color) }
+      Tab("Due", systemImage: "calendar.badge.clock", value: AppTab.due) { DueView().tint(Palette.textPrimary.color) }
         .badge(model.garage.due.filter { $0.urgency == .overdue }.count)
       Tab("Add", systemImage: "plus", value: AppTab.add, role: addRole) { Color.clear }
     }
+    .tint(Palette.data.color)
     .overlay(alignment: .bottom) { NoticeView().padding(.bottom, 72) }
     .sheet(item: $router.sheet) { sheet in
       SheetContent(sheet: sheet)
         .environment(router)
-        .accent(model.current?.accent ?? Palette.text)
+        .tint(Palette.textPrimary.color)
         #if DEBUG
           .modifier(DebugScroll())
         #endif

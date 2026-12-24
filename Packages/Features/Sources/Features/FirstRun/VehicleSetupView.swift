@@ -22,8 +22,7 @@ struct VehicleSetupView: View {
   }
 
   private func content(_ draft: VehicleDraft) -> some View {
-    let colors = StageColors(paint: draft.paint)
-    return NavigationStack {
+    NavigationStack {
       VStack(spacing: 0) {
         SetupStage(draft: draft, title: step == .look ? "What do you drive?" : nil)
           .frame(maxHeight: step == .look ? .infinity : 170)
@@ -36,9 +35,8 @@ struct VehicleSetupView: View {
         .frame(maxHeight: step == .details ? .infinity : nil)
         .background(Palette.background.color)
       }
-      .background(alignment: .top) { colors.wall.color.ignoresSafeArea() }
+      .background(alignment: .top) { Palette.canvas.color.ignoresSafeArea() }
       .animation(Motion.move.animation(reduceMotion: reduceMotion), value: step)
-      .animation(Motion.move.animation(reduceMotion: reduceMotion), value: draft.paint)
       .bottomBar {
         switch step {
         case .look: Button("Next") { step = .details }.buttonStyle(.primary)
@@ -58,7 +56,6 @@ struct VehicleSetupView: View {
       .navigationTitle(step == .details ? "Tell us a little more" : "")
       .navigationBarTitleDisplayMode(.inline)
     }
-    .accent(Accent.color(forPaint: draft.paint))
     .interactiveDismissDisabled(step == .details)
   }
 
@@ -71,49 +68,28 @@ struct VehicleSetupView: View {
   }
 }
 
-/// The vehicle being described. A new shape drives in as the old one drives off.
 private struct SetupStage: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let draft: VehicleDraft
   let title: LocalizedStringKey?
 
   var body: some View {
-    GeometryReader { geometry in
-      let layout = StageLayout(size: geometry.size, floorShare: 0.27)
-      ZStack(alignment: .bottom) {
-        StageBackdrop(StageColors(paint: draft.paint), floor: layout.floor)
-        ForEach(BodyType.allCases, id: \.self) { type in
-          if type == draft.bodyType {
-            VehicleStand(VehicleArt(type, paint: draft.paint))
-              .frame(width: layout.vehicleWidth)
-              .transition(reduceMotion ? .opacity : .drive)
-          }
-        }
-        .padding(.bottom, layout.gap)
+    VStack(spacing: 0) {
+      if let title {
+        Text(title)
+          .font(.largeTitle.bold())
+          .multilineTextAlignment(.center)
+          .minimumScaleFactor(0.6)
+          .padding(.horizontal, Spacing.m)
+          .accessibilityAddTraits(.isHeader)
       }
-      .animation(Motion.move.animation(reduceMotion: reduceMotion), value: draft.bodyType)
-      .accessibilityElement()
-      .accessibilityLabel(draft.suggestedName)
-      .overlay(alignment: .top) {
-        if let title {
-          Text(title)
-            .font(.largeTitle.bold())
-            .multilineTextAlignment(.center)
-            .minimumScaleFactor(0.6)
-            .padding(.horizontal, Spacing.m)
-            .accessibilityAddTraits(.isHeader)
-        }
-      }
+      CarStageView(type: draft.bodyType, paint: draft.paint)
+        .id(draft.bodyType)
+        .transition(.opacity)
+        .animation(Motion.move.animation(reduceMotion: reduceMotion), value: draft.bodyType)
+        .accessibilityElement()
+        .accessibilityLabel(draft.suggestedName)
     }
-    .clipped()
-  }
-}
-
-extension AnyTransition {
-  /// Rolls in from the back and out at the front, because every vehicle faces right.
-  static var drive: AnyTransition {
-    .asymmetric(
-      insertion: .offset(x: -520).combined(with: .opacity), removal: .offset(x: 520).combined(with: .opacity))
   }
 }
 

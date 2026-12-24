@@ -102,10 +102,19 @@ private struct LampView: View {
     Canvas { context, size in
       let scale = size.width / VehicleBlueprint.canvas.width
       context.scaleBy(x: scale, y: scale)
-      context.fill(blueprint.taillight, with: .color(Color(RGB(0xC3202B))))
-      context.stroke(blueprint.taillight, with: .color(Color(RGB(0x5E0E15)).opacity(0.6)), lineWidth: 1.2)
-      context.fill(blueprint.headlight, with: .color(Color(RGB(0xE9EEF3).mixed(with: RGB(0xFFF3C4), headlights))))
-      context.stroke(blueprint.headlight, with: .color(Color(RGB(0x4A535E)).opacity(0.7)), lineWidth: 1.2)
+      func lamp(_ path: Path, _ lens: Color, _ brightness: Double) {
+        let box = path.boundingRect
+        var glow = context
+        glow.addFilter(.blur(radius: 5 + 9 * brightness))
+        glow.fill(path, with: .color(lens.opacity(0.42 + 0.58 * brightness)))
+        let light = lens.mix(with: .white, by: brightness)
+        context.fill(path, with: .linearGradient(
+          Gradient(colors: [.black, light, light.mix(with: .white, by: 0.75), light, .black, light]),
+          startPoint: box.origin, endPoint: CGPoint(x: box.minX, y: box.maxY)))
+        context.stroke(path, with: .color(.black.opacity(0.6)), lineWidth: 1.2)
+      }
+      lamp(blueprint.taillight, VehicleInk.tail, 0)
+      lamp(blueprint.headlight, VehicleInk.lens, headlights)
     }
   }
 }
@@ -126,7 +135,7 @@ private struct DustView: View {
         dusty.clip(to: Path(CGRect(x: edge, y: 0, width: VehicleBlueprint.canvas.width, height: VehicleBlueprint.canvas.height)))
       }
       dusty.clip(to: area)
-      let dust = Color(RGB(0xB59B72))
+      let dust = VehicleInk.dust
       dusty.fill(
         Path(bounds),
         with: .linearGradient(
@@ -134,7 +143,7 @@ private struct DustView: View {
           endPoint: CGPoint(x: 0, y: bounds.maxY)))
       for speck in Self.specks {
         let point = CGPoint(x: bounds.minX + bounds.width * speck.x, y: bounds.minY + bounds.height * speck.y)
-        dusty.fill(.circle(point.x, point.y, speck.size), with: .color(Color(RGB(0x8C7550)).opacity(0.5)))
+        dusty.fill(.circle(point.x, point.y, speck.size), with: .color(VehicleInk.grime.opacity(0.5)))
       }
     }
   }

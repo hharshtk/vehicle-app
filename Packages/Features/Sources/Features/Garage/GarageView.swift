@@ -15,11 +15,6 @@ struct GarageView: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbarTitleMenu { VehicleMenu() }
       .toolbar {
-        if let current = model.current {
-          ToolbarItem(placement: .topBarLeading) {
-            Button("Vehicle details", systemImage: "info") { router.sheet = .vehicle(current.id) }
-          }
-        }
         ToolbarItem(placement: .topBarTrailing) {
           Button("Settings", systemImage: "gearshape") { router.sheet = .settings }
         }
@@ -42,44 +37,56 @@ private struct VehicleMenu: View {
 }
 
 private struct GarageContent: View {
-  @Environment(GarageModel.self) private var model
+  @Environment(Router.self) private var router
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let snapshot: VehicleSnapshot
 
   var body: some View {
     ScrollView {
       VStack(spacing: 0) {
-        StageView(vehicles: model.vehicles)
-          .containerRelativeFrame(.vertical) { height, _ in min(max(height * 0.44, 260), 420) }
-        VStack(spacing: Spacing.m) {
-          OdometerRow(snapshot: snapshot)
-          if snapshot.log.isEmpty { FirstEntryCard(snapshot: snapshot) } else { figures }
+        StageView(snapshot: snapshot)
+          .containerRelativeFrame(.vertical) { height, _ in min(max(height * 0.38, 200), 370) }
+        VStack(spacing: Spacing.l) {
+          VStack(spacing: Spacing.xxs) {
+            MileageCard(snapshot: snapshot)
+            OdometerRow(snapshot: snapshot)
+          }
+          if !snapshot.log.isEmpty || snapshot.nextDue != nil { GarageSummary(snapshot: snapshot) }
+          if !snapshot.log.isEmpty { recent }
         }
-        .padding(Spacing.m)
+        .monospacedDigit()
+        .padding(.horizontal, Spacing.margin)
+        .padding(.bottom, Spacing.xl)
         .frame(maxWidth: 640)
-        .frame(maxWidth: .infinity)
-        .background(Palette.background.color)
         .animation(Motion.move.animation(reduceMotion: reduceMotion), value: snapshot.id)
       }
     }
-    .background {
-      // Shows behind the bar, and when the page is pulled past an end.
-      VStack(spacing: 0) {
-        snapshot.stage.wall.color
-        Palette.background.color
-      }
-      .ignoresSafeArea()
-    }
+    .scrollIndicators(.hidden)
+    .background(Palette.canvas.color.ignoresSafeArea())
   }
 
-  @ViewBuilder private var figures: some View {
-    MileageCard(snapshot: snapshot)
-    AdaptiveRow {
-      SpendCard(snapshot: snapshot)
-      NextDueCard(item: snapshot.nextDue)
+  private var recent: some View {
+    VStack(spacing: Spacing.xs) {
+      HStack {
+        Text("Recent").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+        Spacer()
+        Button { router.tab = .log } label: {
+          HStack(spacing: Spacing.xxs) {
+            Text("See all")
+            Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+          }
+        }
+        .font(.subheadline)
+        .buttonStyle(.quiet(Palette.textSecondary))
+      }
+      ForEach(snapshot.log.prefix(3)) { item in
+        if item.id != snapshot.log.first?.id { Palette.hairline.frame(height: 1) }
+        Button { router.sheet = .detail(item) } label: {
+          LogRow(item: item).padding(.vertical, Spacing.xxs)
+        }
+        .buttonStyle(.plain)
+      }
     }
-    .fixedSize(horizontal: false, vertical: true)
-    RecentCard(snapshot: snapshot)
   }
 }
 
@@ -94,156 +101,90 @@ private struct NoVehicleInUse: View {
     } actions: {
       Button("Add vehicle") { router.sheet = .newVehicle }.buttonStyle(.primary).fixedSize()
     }
-    .background(Palette.background.color)
+    .background(Palette.canvas.color)
   }
 }
-
-// MARK: Below the vehicle
 
 private struct OdometerRow: View {
   @Environment(GarageModel.self) private var model
   @Environment(Router.self) private var router
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let snapshot: VehicleSnapshot
 
   var body: some View {
     let unit = snapshot.vehicle.distanceUnit
     let reading = snapshot.analysis.odometer ?? snapshot.vehicle.startingOdometer
-    let value = reading.value(in: unit).rounded(0, .down)
-    HStack(alignment: .bottom) {
-      VStack(alignment: .leading, spacing: Spacing.xs) {
-        Text("Odometer").font(.footnote).foregroundStyle(Palette.secondaryText.color)
-        OdometerReadout(NSDecimalNumber(decimal: value).intValue, unit: unit.symbol)
+    let value = model.format.number(reading.value(in: unit).rounded(0, .down)) + "\u{00A0}" + unit.symbol
+    Button { router.sheet = .add(.odometer) } label: {
+      HStack(spacing: Spacing.xs) {
+        Text("Odometer")
+        Text(value)
+          .foregroundStyle(Palette.textPrimary.color)
+          .fontWeight(.medium)
+          .contentTransition(reduceMotion ? .opacity : .numericText())
+          .animation(Motion.count.animation(reduceMotion: reduceMotion), value: value)
+        Image(systemName: "pencil").font(.body)
       }
-      .accessibilityElement()
-      .accessibilityLabel("Odometer")
-      .accessibilityValue(model.format.distance(reading.kilometers, in: unit))
-      Spacer(minLength: Spacing.xs)
-      Button("Update odometer", systemImage: "pencil") { router.sheet = .add(.odometer) }
-        .labelStyle(.iconOnly)
-        .font(.headline)
-        .buttonStyle(.quiet)
-        .background(Palette.card.color, in: .circle)
+      .font(.subheadline)
     }
-    .padding(.horizontal, Spacing.xxs)
+    .buttonStyle(.quiet(Palette.textSecondary))
+    .accessibilityLabel("Update odometer")
+    .accessibilityValue(value)
   }
 }
 
-private struct FirstEntryCard: View {
-  @Environment(Router.self) private var router
-  let snapshot: VehicleSnapshot
-
-  var body: some View {
-    let isElectric = snapshot.vehicle.primaryEnergy == .electric
-    Card {
-      VStack(spacing: Spacing.m) {
-        AdaptiveRow {
-          MileageGauge(value: nil).frame(width: 116)
-          VStack(alignment: .leading, spacing: Spacing.xxs) {
-            Text(isElectric ? "Your first charge starts the count" : "Your first full tank starts the count").font(.headline)
-            Text(
-              isElectric
-                ? "Mileage appears after the second charge to your usual level."
-                : "Mileage appears after the second full tank. It is measured, never guessed."
-            )
-            .font(.subheadline)
-            .foregroundStyle(Palette.secondaryText.color)
-          }
-          .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .accessibilityElement(children: .combine)
-        Button(isElectric ? "Add first charge" : "Add first fill-up") { router.sheet = .add(.fuel) }.buttonStyle(.primary)
-      }
-    }
-  }
-}
-
-private struct SpendCard: View {
+private struct GarageSummary: View {
   @Environment(GarageModel.self) private var model
   @Environment(Router.self) private var router
+  @Environment(\.dynamicTypeSize) private var typeSize
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let snapshot: VehicleSnapshot
 
   var body: some View {
-    Button { router.tab = .log } label: {
-      SmallCard(title: "This month", symbol: "creditcard.fill") {
-        Text(model.format.money(snapshot.monthSpend, main: snapshot.vehicle.currency))
-          .font(.cardNumber)
-          .lineLimit(2)
-          .minimumScaleFactor(0.6)
-          .contentTransition(.numericText())
-        Text("spent").font(.footnote).foregroundStyle(Palette.secondaryText.color)
-      }
-    }
-    .buttonStyle(.plain)
-  }
-}
-
-private struct NextDueCard: View {
-  @Environment(GarageModel.self) private var model
-  @Environment(Router.self) private var router
-  let item: DueItem?
-
-  var body: some View {
-    let text = item.map { DueText($0, model) }
-    Button { router.tab = .due } label: {
-      SmallCard(title: "Next", symbol: text?.style.symbol ?? "calendar") {
-        if let item, let text {
-          Text(text.title).font(.headline).lineLimit(2)
-          Text(text.when)
-            .font(.footnote.weight(item.urgency == .overdue ? .semibold : .regular))
-            .foregroundStyle(item.urgency == .overdue ? Palette.overdue.color : Palette.secondaryText.color)
-        } else {
-          Text("Nothing due").font(.headline)
-          Text("Add insurance, services or a cleaner").font(.footnote).foregroundStyle(Palette.secondaryText.color)
+    let stacked = typeSize.isAccessibilitySize
+    let layout = stacked ? AnyLayout(VStackLayout(spacing: Spacing.m)) : AnyLayout(HStackLayout(spacing: Spacing.margin))
+    layout {
+      Button { router.tab = .log } label: {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+          Label("Spent this month", systemImage: "creditcard")
+          let spent = model.format.money(snapshot.monthSpend, main: snapshot.vehicle.currency)
+          Text(spent)
+            .font(.cardNumber)
+            .foregroundStyle(Palette.textPrimary.color)
+            .minimumScaleFactor(0.75)
+            .contentTransition(reduceMotion ? .opacity : .numericText())
+            .animation(Motion.count.animation(reduceMotion: reduceMotion), value: spent)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .contentShape(.rect)
       }
-    }
-    .buttonStyle(.plain)
-  }
-}
-
-/// Half-width card. Cards next to each other share the height of the taller one.
-struct SmallCard<Content: View>: View {
-  let title: LocalizedStringKey
-  let symbol: String
-  @ViewBuilder let content: Content
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: Spacing.xxs) {
-      Label(title, systemImage: symbol)
-        .font(.footnote)
-        .foregroundStyle(Palette.secondaryText.color)
-        .padding(.bottom, Spacing.xxs)
-      content
-      Spacer(minLength: 0)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .padding(Spacing.m)
-    .background(Palette.card.color, in: .rect(cornerRadius: Radius.card))
-    .contentShape(.rect(cornerRadius: Radius.card))
-    .accessibilityElement(children: .combine)
-  }
-}
-
-private struct RecentCard: View {
-  @Environment(Router.self) private var router
-  let snapshot: VehicleSnapshot
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: Spacing.xs) {
-      HStack {
-        Text("Recent").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-        Spacer()
-        Button("See all") { router.tab = .log }.font(.subheadline).buttonStyle(.quiet)
-      }
-      .padding(.horizontal, Spacing.xxs)
-      Card {
-        VStack(spacing: Spacing.s) {
-          ForEach(snapshot.log.prefix(3)) { item in
-            if item.id != snapshot.log.first?.id { Divider() }
-            Button { router.sheet = .detail(item) } label: { LogRow(item: item) }.buttonStyle(.plain)
+      Palette.hairline.frame(width: stacked ? nil : 1, height: stacked ? 1 : nil)
+      Button { router.tab = .due } label: {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+          Label("Next due", systemImage: "calendar")
+          if let item = snapshot.nextDue {
+            let text = DueText(item, model)
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+              Text(text.title).font(.headline).foregroundStyle(Palette.textPrimary.color)
+              Text(text.when)
+                .foregroundStyle(item.urgency == .overdue ? Palette.critical.color :
+                  item.urgency == .week ? Palette.warning.color : Palette.textSecondary.color)
+            }
+          } else {
+            Text("Nothing due").font(.headline).foregroundStyle(Palette.textPrimary.color)
           }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .contentShape(.rect)
       }
     }
+    .font(.footnote)
+    .labelIconToTitleSpacing(Spacing.xs)
+    .foregroundStyle(Palette.textSecondary.color)
+    .buttonStyle(.plain)
+    .fixedSize(horizontal: false, vertical: true)
+    .padding(.vertical, Spacing.margin)
+    .overlay(alignment: .top) { Palette.hairline.frame(height: 1) }
+    .overlay(alignment: .bottom) { Palette.hairline.frame(height: 1) }
   }
 }

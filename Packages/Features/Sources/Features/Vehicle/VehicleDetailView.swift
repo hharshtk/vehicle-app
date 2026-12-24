@@ -32,13 +32,7 @@ struct VehicleDetailView: View {
             .background(Palette.background.color)
           }
         }
-        .background {
-          VStack(spacing: 0) {
-            snapshot.stage.wall.color
-            Palette.background.color
-          }
-          .ignoresSafeArea()
-        }
+        .background(Palette.canvas.color.ignoresSafeArea())
         .navigationTitle(snapshot.vehicle.name)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: Upkeep.self) { UpkeepDetailView(upkeep: $0) }
@@ -47,23 +41,16 @@ struct VehicleDetailView: View {
           ToolbarItem(placement: .topBarTrailing) { Button("Edit") { isEditing = true } }
         }
         .sheet(isPresented: $isEditing) { VehicleEditView(vehicle: snapshot.vehicle) }
-        .accent(snapshot.accent)
       }
     }
     .upkeepForms($form)
   }
 
   private func stage(_ snapshot: VehicleSnapshot) -> some View {
-    GeometryReader { geometry in
-      let layout = StageLayout(size: geometry.size)
-      ZStack(alignment: .bottom) {
-        StageBackdrop(snapshot.stage, floor: layout.floor)
-        VehicleOnStage(snapshot: snapshot).frame(width: layout.vehicleWidth).padding(.bottom, layout.gap)
-      }
-    }
-    .frame(height: 220)
-    .accessibilityElement()
-    .accessibilityLabel("\(snapshot.vehicle.name), \(snapshot.vehicle.bodyType.name)")
+    CarStageView(type: snapshot.vehicle.bodyType, paint: snapshot.paint, dust: snapshot.visibleDust)
+      .frame(height: 220)
+      .accessibilityElement()
+      .accessibilityLabel("\(snapshot.vehicle.name), \(snapshot.vehicle.bodyType.name)")
   }
 
   // MARK: Sections

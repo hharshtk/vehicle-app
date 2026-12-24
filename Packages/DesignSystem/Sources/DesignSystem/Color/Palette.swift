@@ -41,20 +41,30 @@ public struct ThemeColor: Hashable, Sendable {
   }
 #endif
 
-/// The colours from the brief. Text colours reach 4.5:1 on both background and card.
 public enum Palette {
-  public static let background = ThemeColor(0xEEF0F2, 0x0E1116)
-  public static let card = ThemeColor(0xFFFFFF, 0x1A1F27)
-  public static let text = ThemeColor(0x14181F, 0xF2F4F7)
-  public static let secondaryText = ThemeColor(0x55606E, 0xA3AEBD)
-  public static let energy = ThemeColor(0xA84B08, 0xFBBF24)
-  /// Fuel in a tank. The text colour above looks like mud over a large area. Never use this for text.
-  static let liquid = ThemeColor(0xF0A11E, 0xFBBF24)
-  public static let service = ThemeColor(0x1D4ED8, 0x7AA2FF)
-  public static let documents = ThemeColor(0x6D28D9, 0xB79CFF)
-  public static let cleaning = ThemeColor(0x0F6E68, 0x4FD1C5)
-  public static let accessories = ThemeColor(0xBE185D, 0xFF8FB8)
-  public static let overdue = ThemeColor(0xB91C1C, 0xFF8A80)
+  public static let canvas = ThemeColor(0xF3F4F5, 0x0A0B0C)
+  public static let surface = ThemeColor(0xFFFFFF, 0x151719)
+  public static let raised = ThemeColor(0xE9EBED, 0x1F2225)
+  public static let hairline = ThemeColor(0x000000, 0xFFFFFF).color.opacity(0.08)
+  public static let textPrimary = ThemeColor(0x121416, 0xF5F6F7)
+  public static let textSecondary = ThemeColor(0x565C63, 0xA3A8AE)
+  public static let data = ThemeColor(0x0B68B8, 0x8CCBFF)
+  public static let good = ThemeColor(0x137A48, 0x5FD39A)
+  public static let warning = ThemeColor(0x8A5300, 0xFFB84D)
+  public static let critical = ThemeColor(0xC22F22, 0xFF6B5E)
+
+  // Existing components share the same semantic colours.
+  public static let background = canvas
+  public static let card = surface
+  public static let text = textPrimary
+  public static let secondaryText = textSecondary
+  public static let overdue = critical
+  public static let energy = textSecondary
+  public static let service = textSecondary
+  public static let documents = textSecondary
+  public static let cleaning = textSecondary
+  public static let accessories = textSecondary
+  static let liquid = data
 }
 
 /// The app's accent, taken from the vehicle's paint.

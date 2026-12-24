@@ -34,21 +34,29 @@ extension VehicleBlueprint {
         sketch.fill(outline, .paint)
         sketch.inside(outline) { inner in
           inner.fill(lowerShade, .shade)
-          inner.line(shoulder, 2.5, .light, opacity: 0.75)
-          inner.line(roof, 2, .light, opacity: 0.45)
-          for seam in seams { inner.line(seam, 1.6, .seam, opacity: 0.75) }
+          inner.line(shoulder, 1, .light, opacity: 0.62)
+          inner.line(roof, 1.2, .light, opacity: 0.78)
+          for seam in seams { inner.line(seam, 1, .arch, opacity: 0.62) }
           inner.line(flap, 1.4, .seam, opacity: 0.6)
           for path in trim { inner.fill(path, .trim) }
-          for arch in arches { inner.fill(arch, .arch) }
+          for arch in arches {
+            inner.line(arch, 8, .light, opacity: 0.22)
+            inner.line(arch, 6, .seam, opacity: 0.64)
+            inner.fill(arch, .arch)
+          }
         }
         sketch.fill(glass, .glass)
         sketch.inside(glass) { inner in
           inner.fill(Self.reflection, .glassLight)
-          for pillar in pillars { inner.line(pillar, 7, .paint) }
+          for pillar in pillars { inner.line(pillar, 9, .trim) }
         }
-        sketch.line(glass, 2, .trim)
-        for handle in handles { sketch.line(handle, 3.2, .seam, opacity: 0.9) }
-        sketch.line(outline, 1.5, .seam, opacity: 0.55)
+        sketch.line(glass, 4, .metal, opacity: 0.62)
+        sketch.line(glass, 3, .trim)
+        for handle in handles {
+          sketch.line(handle, 4, .seam)
+          sketch.line(handle, 2, .light, opacity: 0.8)
+        }
+        sketch.line(outline, 0.9, .light, opacity: 0.32)
         sketch.fill(mirror, .paint)
         sketch.line(mirror, 1.5, .seam, opacity: 0.8)
         sketch.add(extras)
@@ -65,24 +73,36 @@ extension VehicleBlueprint {
       L 433 169 C 433 178 428 183 419 183 Z
       """),
     lowerShade: Path(svg: "M 40 153 C 130 145 340 144 440 156 L 440 200 L 40 200 Z"),
-    glass: Path(svg: "M 90 109 L 107 79 C 109 74 113 72 119 71 C 152 67 204 67 234 71 C 254 75 274 89 293 108 Z"),
+    glass: Path(svg: "M 86 103 L 100 77 C 103 72 109 69 116 68 C 152 64 204 64 234 68 C 254 72 277 89 298 108 L 101 106 Q 90 106 86 103 Z"),
     pillars: [Path(svg: "M 200 60 L 196 112"), Path(svg: "M 122 66 L 130 112")],
     seams: [
       Path(svg: "M 196 110 L 194 176"), Path(svg: "M 296 110 C 303 122 304 136 300 150 C 296 162 295 170 296 176"),
       Path(svg: "M 131 110 C 134 122 143 130 150 140 C 158 151 160 164 161 176"), Path(svg: "M 312 104 C 344 107 380 113 402 122"),
     ],
     handles: [Path(svg: "M 172 122 L 186 122"), Path(svg: "M 268 122 L 282 122")],
-    shoulder: Path(svg: "M 52 133 C 130 121 330 118 426 136"),
+    shoulder: Path(svg: "M 52 128 C 130 115 330 116 426 136"),
     roof: Path(svg: "M 106 65 C 144 59 204 59 237 64 C 258 68 276 80 294 97"),
-    mirror: Path(svg: "M 282 99 C 288 94 299 95 303 100 C 305 106 299 110 290 109 C 283 108 280 103 282 99 Z"),
+    mirror: Path(svg: "M 278 100 C 283 94 294 94 300 100 L 299 107 L 282 107 Q 277 105 278 100 Z"),
     flap: Path(svg: "M 86 122 L 102 120 L 103 134 L 87 136 Z"),
     trim: [
       Path(svg: "M 40 176 L 440 176 L 440 200 L 40 200 Z"), Path(svg: "M 398 163 L 440 160 L 440 200 L 392 200 Z"),
       Path(svg: "M 40 162 L 78 166 L 84 200 L 40 200 Z"),
     ],
+    extras: Sketch { sketch in
+      // Roof lip, windscreen, indicators and lower air intake catch different parts of the softbox.
+      sketch.fill(Path(svg: "M 73 70 L 64 66 Q 74 62 101 61 L 90 66 Z"), .trim)
+      sketch.fill(Path(svg: "M 257 67 C 273 72 293 88 309 103 L 303 104 Q 279 79 257 67 Z"), .glass)
+      sketch.line(Path(svg: "M 279 105 L 299 105 L 303 110"), 3, .trim)
+      sketch.line(Path(svg: "M 287 103 L 298 103"), 1, .metal)
+      sketch.line(Path(svg: "M 168 172 L 291 172"), 1.2, .light, opacity: 0.5)
+      sketch.fill(Path(svg: "M 404 149 L 432 146 L 432 155 L 411 157 Z"), .trim)
+      sketch.line(Path(svg: "M 409 151 L 431 149"), 1.5, .darkMetal)
+      sketch.line(Path(svg: "M 401 169 L 430 165 M 57 168 L 70 169"), 2, .darkMetal)
+      sketch.line(Path(svg: "M 51 158 L 69 160"), 2, .light)
+    },
     wheels: [Wheel(116, 32, .alloy), Wheel(352, 32, .alloy)],
-    headlight: Path(svg: "M 390 120 C 408 122 423 131 429 142 C 419 144 405 142 397 135 C 391 130 389 125 390 120 Z"),
-    taillight: Path(svg: "M 56 116 L 71 113 C 75 121 75 130 71 138 L 49 138 C 49 130 52 122 56 116 Z")
+    headlight: Path(svg: "M 383 121 C 408 122 421 130 428 141 L 405 137 Q 394 135 383 121 Z"),
+    taillight: Path(svg: "M 56 116 L 84 111 Q 80 121 64 126 L 62 137 L 49 138 C 49 130 52 122 56 116 Z")
   ).blueprint
 
   static let sedan = Car(

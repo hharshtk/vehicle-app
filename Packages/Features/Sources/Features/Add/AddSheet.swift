@@ -18,7 +18,6 @@ struct AddSheet: View {
           EntryForm(kind: kind, vehicle: vehicle, item: nil) { KindPicker(selection: $kind, isElectric: vehicle.vehicle.primaryEnergy == .electric) }
             .id("\(kind.rawValue)-\(vehicle.id)")
             .toolbar { if model.vehicles.count > 1 { vehicleMenu(vehicle) } }
-            .accent(vehicle.accent)
         } else {
           ContentUnavailableView("Add a vehicle first", systemImage: "car")
         }
@@ -59,7 +58,6 @@ struct EditSheet: View {
           .navigationTitle("Edit")
           .navigationBarTitleDisplayMode(.inline)
           .toolbar { CloseButton() }
-          .accent(vehicle.accent)
       }
     }
   }

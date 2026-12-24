@@ -1,71 +1,46 @@
 import SwiftUI
 
-/// The wall and floor a vehicle stands on, tinted by its paint so the vehicle always stands out.
+/// Neutral reflectors. Lift the light behind dark paint and deepen it behind light paint.
 public struct StageColors: Hashable, Sendable {
   public let wall: ThemeColor
   public let floor: ThemeColor
 
   public init(paint: RGB) {
-    let color = paint.oklch
-    // Grey paint has no hue of its own, so it borrows the cool tint of the app's background.
-    let hue = color.chroma < Accent.minimumChroma ? Palette.background.light.oklch.hue : color.hue
-    let strength = max(color.chroma, 0.05)
-    // Pale paint gets a deeper wall in light mode, and dark paint a lighter one in dark mode.
-    let light = color.lightness > 0.72 ? max(0.70, color.lightness - 0.15) : 0.885
-    let dark = color.lightness < 0.42 ? 0.42 : 0.315
-
-    func tone(_ lightness: Double, _ share: Double) -> RGB {
-      RGB(.init(lightness: lightness, chroma: min(strength * share, 0.045), hue: hue))
-    }
-    wall = ThemeColor(light: tone(light, 0.24), dark: tone(dark, 0.22))
-    floor = ThemeColor(light: tone(light - 0.07, 0.26), dark: tone(dark - 0.07, 0.22))
+    let level = paint.oklch.lightness
+    wall = ThemeColor(level > 0.72 ? 0xA4A8AC : 0xD3D7DB, level < 0.42 ? 0x71767B : 0x363A3F)
+    floor = ThemeColor(0xB7BDC3, 0x4D5359)
   }
 }
 
-/// The wall, garage door and floor behind a vehicle. Two sets of colours blend while one vehicle makes way for the next.
 public struct StageBackdrop: View {
-  private let from: StageColors
-  private let to: StageColors
-  private let share: Double
+  private let colors: StageColors
   private let floor: CGFloat
 
-  /// - Parameters:
-  ///   - share: 0 shows the first colours, 1 the second.
-  ///   - floor: Height of the floor.
-  public init(_ from: StageColors, to: StageColors? = nil, share: Double = 0, floor: CGFloat) {
-    self.from = from
-    self.to = to ?? from
-    self.share = share
+  public init(_ colors: StageColors, floor: CGFloat) {
+    self.colors = colors
     self.floor = floor
   }
 
   public var body: some View {
-    let wall = from.wall.color.mix(with: to.wall.color, by: share)
-    let door = wall.mix(with: Palette.card.color, by: 0.34)
-    VStack(spacing: 0) {
-      wall.overlay {
-        GeometryReader { geometry in
-          let width = min(geometry.size.width * 0.88, 520)
-          let height = geometry.size.height * 0.86
-          let panels = max(3, Int(height / 62))
-          UnevenRoundedRectangle(topLeadingRadius: Radius.control, topTrailingRadius: Radius.control)
-            .fill(door)
-            .overlay {
-              ForEach(1..<panels, id: \.self) { seam in
-                wall.frame(height: 2).position(x: width / 2, y: height * Double(seam) / Double(panels))
-              }
-            }
-            .frame(width: width, height: height)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        }
+    Canvas { context, size in
+      let center = size.width / 2
+      let ground = size.height - floor
+      func glow(_ color: Color, y: CGFloat, width: CGFloat, height: CGFloat) {
+        var layer = context
+        layer.translateBy(x: center, y: y)
+        layer.scaleBy(x: width, y: height)
+        layer.fill(Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2)), with:
+          .radialGradient(Gradient(colors: [color, color.opacity(0.88), color.opacity(0.52), color.opacity(0.16), color.opacity(0)]),
+            center: .zero, startRadius: 0, endRadius: 1))
       }
-      from.floor.color.mix(with: to.floor.color, by: share).frame(height: floor)
+      glow(colors.wall.color, y: ground * 0.65, width: center * 1.7, height: ground * 0.64)
+      glow(colors.floor.color.opacity(0.72), y: ground * 0.97, width: center * 1.7, height: floor * 0.96)
+      glow(.white.opacity(0.16), y: ground * 0.91, width: center * 1.32, height: floor * 0.32)
     }
     .accessibilityHidden(true)
   }
 }
 
-/// A vehicle with its shadow, as wide as the space it gets.
 public struct VehicleStand: View {
   private let art: VehicleArt
 
@@ -77,9 +52,17 @@ public struct VehicleStand: View {
         let scale = size.width / VehicleBlueprint.canvas.width
         context.scaleBy(x: scale, y: scale)
         let shadow = art.blueprint.shadow
-        context.fill(
-          Path(ellipseIn: CGRect(x: shadow.lowerBound, y: VehicleBlueprint.ground - 5, width: shadow.upperBound - shadow.lowerBound, height: 11)),
-          with: .color(.black.opacity(0.26)))
+        let ground = VehicleBlueprint.ground
+        func shadowSpot(_ x: CGFloat, _ width: CGFloat, _ height: CGFloat, _ opacity: Double) {
+          var spot = context
+          spot.translateBy(x: x, y: ground)
+          spot.scaleBy(x: width, y: height)
+          spot.fill(.circle(0, 0, 1), with: .radialGradient(
+            Gradient(colors: [.black.opacity(opacity), .black.opacity(opacity * 0.8), .black.opacity(opacity * 0.35), .clear]),
+            center: .zero, startRadius: 0, endRadius: 1))
+        }
+        shadowSpot((shadow.lowerBound + shadow.upperBound) / 2, (shadow.upperBound - shadow.lowerBound) * 0.6, 11, 0.82)
+        for wheel in art.blueprint.wheels { shadowSpot(wheel.center.x, wheel.radius * 1.6, 4, 1) }
       }
     }
   }

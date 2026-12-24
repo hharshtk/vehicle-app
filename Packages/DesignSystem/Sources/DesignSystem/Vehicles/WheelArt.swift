@@ -2,7 +2,6 @@ import SwiftUI
 
 /// One wheel, drawn once and then only rotated.
 struct WheelArt: View {
-  @Environment(\.colorScheme) private var scheme
   let style: VehicleBlueprint.Wheel.Style
 
   var body: some View {
@@ -15,12 +14,11 @@ struct WheelArt: View {
   }
 
   private func draw(in context: GraphicsContext) {
-    // A lighter tyre in dark mode, so it stands out from the floor.
-    let tyre = Color(RGB(scheme == .dark ? 0x272C33 : 0x16181C))
-    let tread = Color(RGB(scheme == .dark ? 0x434A54 : 0x2B2F36))
-    let rim = Color(RGB(0xCDD3DA))
-    let rimShade = Color(RGB(0x9AA3AE))
-    let gap = Color(RGB(0x30353D))
+    let tyre = VehicleInk.tyre
+    let tread = VehicleInk.tread
+    let rim = VehicleInk.rim
+    let rimShade = VehicleInk.rimShade
+    let gap = VehicleInk.gap
 
     func circle(_ radius: CGFloat, _ color: Color) { context.fill(.circle(0, 0, radius), with: .color(color)) }
     func ring(_ radius: CGFloat, _ width: CGFloat, _ color: Color) {
@@ -34,18 +32,27 @@ struct WheelArt: View {
       }
     }
 
+    context.fill(.circle(0, 0, 100), with: .radialGradient(
+      Gradient(colors: [tyre, tyre, tread, tyre, .black]), center: .zero, startRadius: 53, endRadius: 100))
+    ring(98, 2, tread)
     switch style {
     case .alloy:
-      circle(100, tyre)
-      ring(90, 4, tread)
-      circle(70, rimShade)
-      circle(64, gap)
-      spokes(5, Path(svg: "M -13 -10 L -17 -66 L -5 -66 L 0 -20 L 5 -66 L 17 -66 L 13 -10 Z"), rim)
-      ring(67, 6, rim)
-      circle(16, rim)
-      circle(8, rimShade)
+      ring(91, 1.5, tread)
+      ring(80, 2, .black)
+      circle(75, rimShade)
+      circle(70, gap)
+      ring(50, 18, tread)
+      ring(54, 1.5, rimShade)
+      let spoke = Path(svg: "M -13 -12 L -29 -70 L -17 -70 L 0 -22 L 17 -70 L 29 -70 L 13 -12 Z")
+      spokes(5, spoke, rimShade, offset: 3)
+      spokes(5, spoke, rim)
+      spokes(5, Path(svg: "M 4 -20 L 17 -70 L 22 -70 L 9 -18 Z"), gap)
+      ring(72, 3, rim)
+      circle(20, rimShade)
+      circle(15, tread)
+      ring(12, 2, rim)
+      circle(7, gap)
     case .rugged:
-      circle(100, tyre)
       spokes(24, Path(svg: "M -5 -100 L 5 -100 L 4 -90 L -4 -90 Z"), tread)
       ring(82, 4, tread)
       circle(64, rimShade)
@@ -55,7 +62,6 @@ struct WheelArt: View {
       circle(20, rimShade)
       circle(12, gap)
     case .van:
-      circle(100, tyre)
       ring(90, 4, tread)
       circle(66, rim)
       spokes(8, Path(svg: "M -6 -34 C -6 -44 6 -44 6 -34 C 6 -28 -6 -28 -6 -34 Z"), gap)
@@ -63,20 +69,18 @@ struct WheelArt: View {
       circle(18, rimShade)
       circle(10, gap)
     case .spoked:
-      circle(100, tyre)
       circle(84, gap.opacity(0))
       ring(78, 7, rimShade)
       context.fill(
         Path { path in
           path.addPath(.circle(0, 0, 74))
-        }, with: .color(Color(RGB(0x3A4048))))
+        }, with: .color(tread))
       spokes(5, Path(svg: "M -12 -14 L -7 -76 L 7 -76 L 12 -14 Z"), rim)
       ring(76, 6, rim)
       ring(40, 7, rimShade)
       circle(18, rim)
       circle(9, gap)
     case .scooter:
-      circle(100, tyre)
       ring(88, 4, tread)
       circle(62, gap)
       spokes(5, Path(svg: "M -11 -10 L -15 -60 L 15 -60 L 11 -10 Z"), rim)
@@ -84,5 +88,8 @@ struct WheelArt: View {
       circle(20, rimShade)
       circle(10, gap)
     }
+    context.fill(.circle(0, 0, 100), with: .linearGradient(
+      Gradient(colors: [.black.opacity(0.6), .white.opacity(0.14), .clear, .black.opacity(0.45), .clear]),
+      startPoint: CGPoint(x: -40, y: -100), endPoint: CGPoint(x: 40, y: 100)))
   }
 }

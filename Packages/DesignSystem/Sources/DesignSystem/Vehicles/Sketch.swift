@@ -26,7 +26,7 @@ struct Sketch: Sendable {
   func draw(in context: GraphicsContext, _ ink: VehicleInk) {
     for step in steps {
       switch step {
-      case .fill(let path, let role): context.fill(path, with: .color(ink.color(role)))
+      case .fill(let path, let role): ink.fill(path, role: role, in: context)
       case .line(let path, let width, let role, let opacity):
         context.stroke(
           path, with: .color(ink.color(role).opacity(opacity)),

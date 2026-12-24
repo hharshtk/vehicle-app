@@ -1,6 +1,7 @@
 import CoreGraphics
 
 public enum Spacing {
+  public static let margin: CGFloat = 20
   public static let xxs: CGFloat = 4
   public static let xs: CGFloat = 8
   public static let s: CGFloat = 12

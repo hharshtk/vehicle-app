@@ -76,16 +76,6 @@ struct UpkeepFormView: View {
       .toolbar { CloseButton() }
       .background(Palette.background.color)
     }
-    .accent(vehicle?.accent ?? model.current?.accent ?? Palette.text)
-  }
-
-  private var vehicle: VehicleSnapshot? {
-    switch form {
-    case .newDocument(let vehicle, _), .newPlan(let vehicle), .newPayment(let vehicle): model.vehicle(vehicle.id)
-    case .editDocument(let document), .renew(let document): model.vehicle(document.vehicleID)
-    case .editPlan(let plan), .done(let plan): model.vehicle(plan.vehicleID)
-    case .editPayment(let payment), .changeAmount(let payment, _): model.vehicle(payment.vehicleID)
-    }
   }
 }
 

@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// Expanded, semibold numbers with fixed-width digits. All of them scale with Dynamic Type.
-///
-/// Everything that is not a large number uses the system text styles as they are.
 extension Font {
   /// The one big number on a screen.
   public static var heroNumber: Font { number(.largeTitle) }
@@ -12,6 +9,18 @@ extension Font {
   public static var cardNumber: Font { number(.title2) }
 
   private static func number(_ style: Font.TextStyle) -> Font {
-    .system(style).weight(.semibold).width(.expanded).monospacedDigit()
+    .system(style).weight(.medium).monospacedDigit()
+  }
+}
+
+extension View {
+  public func heroFigure() -> some View { modifier(HeroFigure()) }
+}
+
+private struct HeroFigure: ViewModifier {
+  @ScaledMetric(relativeTo: .largeTitle) private var size = 60.0
+
+  func body(content: Content) -> some View {
+    content.font(.system(size: size, weight: .medium)).monospacedDigit()
   }
 }

@@ -78,7 +78,6 @@ struct VehicleEditView: View {
         Button("Save") { Task { await save(draft) } }.disabled(!draft.isComplete)
       }
     }
-    .accent(Accent.color(forPaint: draft.paint))
   }
 
   /// The name is never cut off: the field gets the rest of the row. Very large text has a line of its own.

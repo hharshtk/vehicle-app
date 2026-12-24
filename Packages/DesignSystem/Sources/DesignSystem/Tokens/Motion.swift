@@ -11,6 +11,7 @@ public enum Motion: String, CaseIterable, Sendable {
   /// Numbers and gauges.
   case count
 
+  /// Base timing for coordinated events and fades. Springs include a short settling period.
   public var duration: TimeInterval {
     switch self {
     case .tap: 0.20
@@ -25,8 +26,8 @@ public enum Motion: String, CaseIterable, Sendable {
   public func animation(reduceMotion: Bool) -> Animation {
     if reduceMotion { return .easeInOut(duration: min(duration, 0.25)) }
     return switch self {
-    case .tap: .snappy(duration: duration)
-    case .move: .smooth(duration: duration)
+    case .tap: .spring(duration: 0.30, bounce: 0.12)
+    case .move: .spring(duration: 0.45, bounce: 0.04)
     case .play: .bouncy(duration: duration)
     case .count: .easeOut(duration: duration)
     }

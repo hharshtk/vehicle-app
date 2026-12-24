@@ -29,7 +29,7 @@ public struct RootView: View {
       }
     }
     .foregroundStyle(Palette.text.color)
-    .accent(model.current?.accent ?? Palette.text)
+    .tint(Palette.textPrimary.color)
     .environment(model)
     .environment(\.hapticsEnabled, model.preferences.haptics)
     #if DEBUG

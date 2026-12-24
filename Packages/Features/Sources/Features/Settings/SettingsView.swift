@@ -5,12 +5,20 @@ import VehicleCore
 struct SettingsView: View {
   @Environment(GarageModel.self) private var model
   @Environment(\.openURL) private var openURL
+  @State private var detailVehicle: Vehicle?
   @State private var unitsVehicle: Vehicle?
 
   var body: some View {
     @Bindable var preferences = model.preferences
     NavigationStack {
       GarageForm {
+        if let current = model.current {
+          Section {
+            Button { detailVehicle = current.vehicle } label: {
+              LabeledContent("Vehicle details", value: current.vehicle.name)
+            }
+          }
+        }
         reminders(preferences)
         Section("Units and currency") {
           ForEach(model.vehicles) { snapshot in
@@ -45,6 +53,7 @@ struct SettingsView: View {
       .navigationTitle("Settings")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { CloseButton() }
+      .sheet(item: $detailVehicle) { VehicleDetailView(vehicleID: $0.id) }
       .sheet(item: $unitsVehicle) { VehicleUnitsSheet(vehicle: $0) }
     }
   }
@@ -135,7 +144,6 @@ private struct ArchivedVehicleView: View {
       }
       .background(Palette.background.color)
       .navigationTitle(snapshot.vehicle.name)
-      .accent(snapshot.accent)
     }
   }
 }

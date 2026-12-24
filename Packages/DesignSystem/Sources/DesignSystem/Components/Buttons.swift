@@ -2,7 +2,6 @@ import SwiftUI
 
 /// The one main action on a screen.
 public struct PrimaryButtonStyle: ButtonStyle {
-  @Environment(\.accent) private var accent
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -15,10 +14,9 @@ public struct PrimaryButtonStyle: ButtonStyle {
       .frame(maxWidth: .infinity, minHeight: minimumTouchTarget - Spacing.m)
       .padding(.vertical, Spacing.s)
       .padding(.horizontal, Spacing.m)
-      // The accent reads on a card, so the card's colour reads on the accent.
-      .foregroundStyle(isEnabled ? Palette.card.color : Palette.secondaryText.color)
+      .foregroundStyle(isEnabled ? Palette.canvas.color : Palette.secondaryText.color)
       // Not see-through, because forms scroll behind it.
-      .background(isEnabled ? accent : Palette.background.color.mix(with: Palette.secondaryText.color, by: 0.2), in: .capsule)
+      .background(isEnabled ? Palette.textPrimary.color : Palette.raised.color, in: .capsule)
       .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
       .opacity(configuration.isPressed ? 0.85 : 1)
       .animation(Motion.tap.animation(reduceMotion: reduceMotion), value: configuration.isPressed)
@@ -48,7 +46,7 @@ public struct ChipStyle: ButtonStyle {
       .font(.subheadline.weight(isSelected ? .semibold : .regular))
       .padding(.horizontal, Spacing.m)
       .frame(minHeight: minimumTouchTarget)
-      .foregroundStyle(isSelected ? Palette.card.color : Palette.text.color)
+      .foregroundStyle(isSelected ? Palette.canvas.color : Palette.text.color)
       .background(isSelected ? accent : resting.color, in: .capsule)
       .opacity(configuration.isPressed ? 0.7 : 1)
       .animation(Motion.tap.animation(reduceMotion: reduceMotion), value: isSelected)
@@ -83,7 +81,6 @@ public struct QuietButtonStyle: ButtonStyle {
 }
 
 extension ButtonStyle where Self == QuietButtonStyle {
-  /// In the vehicle's colour.
   public static var quiet: QuietButtonStyle { QuietButtonStyle() }
   public static func quiet(_ color: ThemeColor) -> QuietButtonStyle { QuietButtonStyle(color) }
 }
