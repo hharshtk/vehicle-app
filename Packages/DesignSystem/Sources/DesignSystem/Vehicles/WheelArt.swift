@@ -2,6 +2,7 @@ import SwiftUI
 
 /// One wheel, drawn once and then only rotated.
 struct WheelArt: View {
+  @Environment(\.colorScheme) private var scheme
   let style: VehicleBlueprint.Wheel.Style
 
   var body: some View {
@@ -14,8 +15,9 @@ struct WheelArt: View {
   }
 
   private func draw(in context: GraphicsContext) {
-    let tyre = Color(RGB(0x16181C))
-    let tread = Color(RGB(0x2B2F36))
+    // A lighter tyre in dark mode, so it stands out from the floor.
+    let tyre = Color(RGB(scheme == .dark ? 0x272C33 : 0x16181C))
+    let tread = Color(RGB(scheme == .dark ? 0x434A54 : 0x2B2F36))
     let rim = Color(RGB(0xCDD3DA))
     let rimShade = Color(RGB(0x9AA3AE))
     let gap = Color(RGB(0x30353D))

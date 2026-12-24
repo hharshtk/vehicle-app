@@ -48,6 +48,8 @@ public enum Palette {
   public static let text = ThemeColor(0x14181F, 0xF2F4F7)
   public static let secondaryText = ThemeColor(0x55606E, 0xA3AEBD)
   public static let energy = ThemeColor(0xA84B08, 0xFBBF24)
+  /// Fuel in a tank. The text colour above looks like mud over a large area. Never use this for text.
+  static let liquid = ThemeColor(0xF0A11E, 0xFBBF24)
   public static let service = ThemeColor(0x1D4ED8, 0x7AA2FF)
   public static let documents = ThemeColor(0x6D28D9, 0xB79CFF)
   public static let cleaning = ThemeColor(0x0F6E68, 0x4FD1C5)

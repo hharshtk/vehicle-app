@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
   name: "Features",
   defaultLocalization: "en",
-  platforms: [.iOS(.v26), .macOS(.v26)],
+  platforms: [.iOS(.v26)],
   products: [.library(name: "Features", targets: ["Features"])],
   dependencies: [
     .package(path: "../VehicleCore"),
@@ -20,6 +20,7 @@ let package = Package(
         .product(name: "DesignSystem", package: "DesignSystem"),
       ]
     )
+    // Its tests run on a simulator, so they are a target of the Xcode project. See scripts/test-app.sh.
   ],
   swiftLanguageModes: [.v6]
 )

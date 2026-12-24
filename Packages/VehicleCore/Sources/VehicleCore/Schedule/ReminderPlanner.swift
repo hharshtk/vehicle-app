@@ -22,6 +22,8 @@ public struct PlannedReminder: Identifiable, Hashable, Sendable {
 
   /// Stays the same when the plan is made again, so a notification is replaced and not doubled.
   public let id: String
+  /// What has to be settled before it stops mattering. See `ReminderPlanner.openTopics`.
+  public let topic: String
   public let subject: Subject
   public let vehicleID: UUID?
   public let dueOn: CalendarDate
@@ -46,11 +48,12 @@ public enum ReminderPlanner {
     let first = secondsToday < Double(hour) * 3600 ? today : today.adding(days: 1)
     var reminders: [PlannedReminder] = []
 
-    func add(_ kind: String, _ subject: PlannedReminder.Subject, vehicle: UUID?, dueOn: CalendarDate, daysBefore: Int) {
+    func add(_ topic: String, _ subject: PlannedReminder.Subject, vehicle: UUID?, dueOn: CalendarDate, daysBefore: Int) {
       let day = dueOn.adding(days: -daysBefore)
       guard day >= first else { return }
       reminders.append(
-        PlannedReminder(id: "\(kind)-\(dueOn)-\(daysBefore)", subject: subject, vehicleID: vehicle, dueOn: dueOn, day: day))
+        PlannedReminder(
+          id: "\(topic)-\(dueOn)-\(daysBefore)", topic: topic, subject: subject, vehicleID: vehicle, dueOn: dueOn, day: day))
     }
 
     for item in due {
@@ -58,11 +61,11 @@ public enum ReminderPlanner {
       switch item.subject {
       case .document(let document) where settings.documents:
         for days in Set(document.reminderDays) {
-          add("document-\(document.id)", .document(document), vehicle: item.vehicleID, dueOn: dueOn, daysBefore: days)
+          add(topic(item), .document(document), vehicle: item.vehicleID, dueOn: dueOn, daysBefore: days)
         }
       case .service(let plan, _) where settings.services:
         for days in serviceDays {
-          add("service-\(plan.id)", .service(plan), vehicle: item.vehicleID, dueOn: dueOn, daysBefore: days)
+          add(topic(item), .service(plan), vehicle: item.vehicleID, dueOn: dueOn, daysBefore: days)
         }
       default: break
       }
@@ -70,10 +73,34 @@ public enum ReminderPlanner {
     if settings.payments {
       for payment in payments where !payment.isDeleted {
         for period in payment.openPeriods(records, through: today.adding(days: horizon)) {
-          add("payment-\(payment.id)", .payment(payment, period), vehicle: payment.vehicleID, dueOn: period.dueOn, daysBefore: 0)
+          add(topic(payment, period), .payment(payment, period), vehicle: payment.vehicleID, dueOn: period.dueOn, daysBefore: 0)
         }
       }
     }
     return Array(reminders.sorted { ($0.day, $0.id) < ($1.day, $1.id) }.prefix(limit))
   }
+
+  /// Everything a reminder may still be about: this end date of a document, this round of a service, this period of a payment.
+  ///
+  /// A reminder that was put off, or that is still on the lock screen, is out of date once its topic is not in here.
+  public static func openTopics(
+    due: [DueItem], payments: [RecurringPayment], records: [PaymentRecord], today: CalendarDate
+  ) -> Set<String> {
+    // Due lists one period per payment, and an older one may be unpaid as well.
+    let periods = payments.filter { !$0.isDeleted }.flatMap { payment in
+      payment.openPeriods(records, through: today).map { topic(payment, $0) }
+    }
+    return Set(due.map(topic) + periods)
+  }
+
+  private static func topic(_ item: DueItem) -> String {
+    switch item.subject {
+    // The estimated date moves with every reading, the last service does not.
+    case .service(let plan, let forecast): "service-\(plan.id)-\(forecast.lastDoneOn)"
+    case .document(let document): "document-\(document.id)-\(document.expiresOn?.description ?? "")"
+    case .payment(let payment, let period): topic(payment, period)
+    }
+  }
+
+  private static func topic(_ payment: RecurringPayment, _ period: PaymentPeriod) -> String { "payment-\(payment.id)-\(period.name)" }
 }

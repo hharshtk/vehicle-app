@@ -19,6 +19,7 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 ## Commands
 
 - `scripts/test.sh` runs every package's tests at the same time, on the Mac. A few seconds.
+- `scripts/test-app.sh [UITests/ClassName]` runs the view model and screen tests on two simulators at the same time, then shuts down the ones it started (`KEEP=1` leaves them on). A few minutes.
 - `scripts/build.sh [Debug|Release]` builds the app for the simulator. Run one at a time: they share a build folder. Release treats warnings as errors.
 - `scripts/screenshots.sh <folder>` takes light, dark and largest-text screenshots. `SIMULATOR="iPhone Duo"` picks another device. Leave simulators the owner has running alone.
 - Logs go to `build/`, which git ignores.
@@ -45,7 +46,7 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 - Money is integer minor units plus an ISO 4217 code, with 0, 2 or 3 decimals. Never add different currencies. Unit prices are `Decimal` with at least 3 decimals. No floating point for stored values.
 - Every record has a UUID, `createdAt`, `updatedAt` and `deletedAt`. The JSON export is always complete.
 - Sync limits: no unique constraints except the primary key, no compound keys, foreign keys use only CASCADE, SET NULL or SET DEFAULT, new columns are optional or `NOT NULL ON CONFLICT REPLACE DEFAULT …`, and nothing is renamed or removed after release.
-- Never edit a migration that has shipped; add a new one. `SchemaTests` checks the sync rules. Tests that build a `SyncEngine` need a database file, because in-memory databases share one bookkeeping database.
+- Never edit a migration that has shipped; add a new one. `v1` has shipped: the owner's iPhone holds real entries in it. `UpdateTests` opens a file written by that version, and installs always update the app in place, never delete it. `SchemaTests` checks the sync rules. Tests that build a `SyncEngine` need a database file, because in-memory databases share one bookkeeping database.
 - `OdometerReading` stores only manual readings and odometer replacements. Other readings stay on their entry, and `OdometerTimeline` joins them.
 - `PaymentRecord` IDs are derived from the payment and period. Do not make them random.
 - SQLiteData erases local data on iCloud sign-out unless a `SyncEngineDelegate` overrides it. Always override it.
@@ -78,7 +79,7 @@ The required test cases are in the brief under "Calculation rules". All of them 
 - One hero per screen. Numbers first. Playful after a task, calm during it.
 - System navigation, sheets and Liquid Glass bars. No glass on content cards, no decorative gradients.
 - System font and Dynamic Type styles only, no fixed sizes. Large numbers: expanded width, semibold, monospaced digits.
-- Spacing 4, 8, 12, 16, 24, 32. Radius 20 for cards, 12 for controls. Touch targets at least 44 × 44 pt. No hard-coded screen widths.
+- Spacing 4, 8, 12, 16, 24, 32. Radius 20 for cards, 12 for controls. Touch targets at least 44 × 44 pt: only a button's label takes touches, so use `.buttonStyle(.quiet)` for words or icons on their own; `TouchTargetTests` checks every button. No hard-coded screen widths.
 - Motion tokens: `tap` snappy 0.20 s, `move` smooth 0.35 s, `play` bouncy 0.50 s (rewards only), `count` ease-out 0.60 s.
 - Every animation can be interrupted, never blocks input and has a Reduce Motion version. Do not animate blur, or layout on large lists. Stop continuous drawing in the background, under a sheet or in Low Power Mode.
 - Never use colour or animation alone to carry information.

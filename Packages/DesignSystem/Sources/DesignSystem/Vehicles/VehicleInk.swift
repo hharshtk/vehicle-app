@@ -8,8 +8,13 @@ struct VehicleInk {
   }
 
   private let paint: RGB
+  /// Black parts would melt into a dark wall, so they are drawn in a lighter grey there.
+  private let onDark: Bool
 
-  init(paint: RGB) { self.paint = paint }
+  init(paint: RGB, onDark: Bool = false) {
+    self.paint = paint
+    self.onDark = onDark
+  }
 
   func color(_ role: Role) -> Color {
     switch role {
@@ -20,11 +25,11 @@ struct VehicleInk {
     case .seam: Color(paint.mixed(with: Self.shadow, 0.55))
     case .glass: Color(RGB(0x202A35))
     case .glassLight: Color(RGB(0x3C4B5C))
-    case .trim: Color(RGB(0x262B32))
+    case .trim: Color(RGB(onDark ? 0x47505B : 0x262B32))
     case .arch: Color(RGB(0x111418))
     case .metal: Color(RGB(0xC3C9D0))
-    case .darkMetal: Color(RGB(0x5B636D))
-    case .seat: Color(RGB(0x1E2227))
+    case .darkMetal: Color(RGB(onDark ? 0x77818D : 0x5B636D))
+    case .seat: Color(RGB(onDark ? 0x3B434D : 0x1E2227))
     }
   }
 

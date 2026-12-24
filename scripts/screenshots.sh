@@ -1,43 +1,72 @@
 #!/bin/bash
-# Takes light and dark screenshots of the debug app. Usage: scripts/screenshots.sh <output folder>
-# Set SIMULATOR to use another device, and DISPLAY_ID for one with two displays, such as iPhone Duo
-# (1 is the outer one; it starts folded). A simulator this script starts is shut down again.
+# Takes screenshots of the debug app with the sample garage, several at a time.
+# Usage: scripts/screenshots.sh <output folder> [name ...]      With no names, every screen below.
+# stats@0.5 starts the page halfway down, and @1 at its end. open-document, open-plan and open-payment show details.
+# APPEARANCE is light, dark or both (default). SIZE is a text size such as accessibility-extra-extra-extra-large.
+# SIMULATOR picks a device, and DISPLAY_ID one of two displays, such as on iPhone Duo (1 is the outer one).
+# A simulator this script starts is shut down again, unless KEEP=1.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 
-out="${1:?Give an output folder}"
+out="${1:?Give an output folder}"; shift
 mkdir -p "$out"
 app="$BUILD/DerivedData/Build/Products/Debug-iphonesimulator/VehicleApp.app"
 bundle="$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
 
+arguments() {
+  local screen="${1%@*}"
+  case "$screen" in
+    first-run) echo "-garage empty" ;;
+    garage) echo "-garage sample" ;;
+    garage-*) echo "-garage sample -vehicle ${screen#garage-}" ;;
+    log | stats | due) echo "-garage sample -tab $screen" ;;
+    open-*) echo "-garage sample -tab due -open ${screen#open-}" ;;
+    *) echo "-garage sample -sheet $screen" ;;
+  esac
+  [ "$screen" = "$1" ] || echo "-scroll ${1#*@}"
+}
+[ $# -gt 0 ] || set -- first-run garage log stats due fuel service expense payment odometer settings vehicle newVehicle detail edit
+
 device="$(xcrun simctl list devices available | grep -F "    $SIMULATOR (" | head -1 | grep -Eo '[0-9A-F-]{36}')"
 if ! xcrun simctl list devices booted | grep -q "$device"; then
   xcrun simctl boot "$device"
-  trap 'xcrun simctl shutdown "$device"' EXIT
+  [ "${KEEP:-0}" = 1 ] || trap 'xcrun simctl shutdown "$device"' EXIT
 fi
 xcrun simctl bootstatus "$device" > /dev/null
 xcrun simctl install "$device" "$app"
+xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+[ -z "${SIZE:-}" ] || xcrun simctl ui "$device" content_size "$SIZE"
 
-shoot() { # name, seconds until the screen is ready, then launch arguments
-  local name="$1" wait="$2"; shift 2
-  xcrun simctl launch --terminate-running-process "$device" "$bundle" "$@" > /dev/null
-  sleep "$wait"
-  local message
-  message="$(xcrun simctl io "$device" screenshot ${DISPLAY_ID:+--display=$DISPLAY_ID} "$out/$name.png" 2>&1)" || {
-    echo "✗ $SIMULATOR, $name: $message"
+# The first launch after installing is slower than the rest.
+xcrun simctl launch --terminate-running-process "$device" "$bundle" -garage sample -tab stats > /dev/null
+sleep 4
+
+shoot() {
+  local file="$out/$1-$2${SIZE:+-largest}.png" message
+  message="$(xcrun simctl io "$device" screenshot ${DISPLAY_ID:+--display=$DISPLAY_ID} "$file" 2>&1)" || {
+    echo "✗ $SIMULATOR, $1: $message"
     exit 1
   }
 }
 
-for appearance in light dark; do
-  xcrun simctl ui "$device" appearance "$appearance"
-  shoot "checks-$appearance" 5 -debugTab checks
-  shoot "colours-$appearance" 2 -debugTab tokens
-  shoot "categories-$appearance" 2 -debugTab tokens -debugSection categories
-  shoot "motion-$appearance" 2 -debugTab tokens -debugSection motion
+now=light
+[ "${APPEARANCE:-both}" = both ] || now="$APPEARANCE"
+xcrun simctl ui "$device" appearance "$now"
+for name in "$@"; do
+  # shellcheck disable=SC2046
+  xcrun simctl launch --terminate-running-process "$device" "$bundle" $(arguments "$name") > /dev/null
+  sleep "${WAIT:-2.5}"
+  shoot "$name" "$now"
+  if [ "${APPEARANCE:-both}" = both ]; then
+    # The open app switches by itself, so one launch gives both pictures.
+    [ "$now" = light ] && now=dark || now=light
+    xcrun simctl ui "$device" appearance "$now"
+    sleep 1
+    shoot "$name" "$now"
+  fi
 done
-xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
-shoot "checks-largest-text" 5 -debugTab checks
+xcrun simctl terminate "$device" "$bundle" 2> /dev/null || true
 xcrun simctl ui "$device" content_size large
 xcrun simctl ui "$device" appearance light
+xcrun simctl status_bar "$device" clear
 echo "✓ Screenshots in $out"

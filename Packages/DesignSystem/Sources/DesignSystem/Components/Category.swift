@@ -21,6 +21,15 @@ public struct CategoryStyle: Hashable, Sendable {
   public static let charge = CategoryStyle(
     Palette.energy, "bolt.car.fill", LocalizedStringResource("category.charge", defaultValue: "Charge", bundle: .atURL(Bundle.module.bundleURL)))
 
+  public static let odometer = CategoryStyle(
+    Palette.secondaryText, "gauge.with.dots.needle.33percent",
+    LocalizedStringResource("category.odometer", defaultValue: "Odometer", bundle: .atURL(Bundle.module.bundleURL)))
+
+  /// A category the owner made. Its name is shown as typed.
+  public static func custom(_ name: String, symbol: String) -> CategoryStyle {
+    CategoryStyle(Palette.secondaryText, symbol, LocalizedStringResource(stringLiteral: name))
+  }
+
   public static func energy(_ source: EnergySource) -> CategoryStyle { source == .electric ? charge : fuel }
 
   /// The brief gives colours for five groups. Tax joins documents, and costs on the road stay neutral.
@@ -44,7 +53,7 @@ public struct CategoryStyle: Hashable, Sendable {
   }
 
   public static let all: [CategoryStyle] =
-    [fuel, charge]
+    [fuel, charge, odometer]
     + [ExpenseCategory.service, .repair, .accessories, .insurance, .tax, .tolls, .parking, .fines, .cleaning, .custom(UUID())]
     .map(expense)
 }

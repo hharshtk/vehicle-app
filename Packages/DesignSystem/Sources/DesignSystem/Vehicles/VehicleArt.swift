@@ -3,6 +3,7 @@ import VehicleCore
 
 /// A side view of a generic vehicle in the owner's paint, drawn in code. It always faces right.
 public struct VehicleArt: View, Animatable {
+  @Environment(\.colorScheme) private var scheme
   private let bodyType: BodyType
   private let paint: RGB
   /// How far the wheels have turned.
@@ -13,10 +14,12 @@ public struct VehicleArt: View, Animatable {
   private var wiped: Double
   /// 0 is off, 1 is full beam.
   private var headlights: Double
+  private let rollsWithScroll: Bool
 
+  /// - Parameter rollsWithScroll: Turns the wheels by the distance the vehicle moves in a horizontal scroll view.
   public init(
     _ bodyType: BodyType, paint: RGB, wheelAngle: Angle = .zero, dust: Double = 0, wiped: Double = 0,
-    headlights: Double = 0
+    headlights: Double = 0, rollsWithScroll: Bool = false
   ) {
     self.bodyType = bodyType
     self.paint = paint
@@ -24,6 +27,7 @@ public struct VehicleArt: View, Animatable {
     self.dust = dust
     self.wiped = wiped
     self.headlights = headlights
+    self.rollsWithScroll = rollsWithScroll
   }
 
   nonisolated public var animatableData: AnimatablePair<AnimatablePair<Double, Double>, AnimatablePair<Double, Double>> {
@@ -35,16 +39,17 @@ public struct VehicleArt: View, Animatable {
   }
 
   /// Width ÷ height of the drawing.
-  public static let aspectRatio = VehicleBlueprint.canvas.width / VehicleBlueprint.canvas.height
+  nonisolated public static let aspectRatio = VehicleBlueprint.canvas.width / VehicleBlueprint.canvas.height
   /// Where the ground is, as a share of the height.
-  public static let groundLine = VehicleBlueprint.ground / VehicleBlueprint.canvas.height
+  nonisolated public static let groundLine = VehicleBlueprint.ground / VehicleBlueprint.canvas.height
 
   var blueprint: VehicleBlueprint { .of(bodyType) }
 
   public var body: some View {
     let blueprint = blueprint
+    let ink = VehicleInk(paint: paint, onDark: scheme == .dark)
     ZStack {
-      SketchView(sketch: blueprint.behindWheels, ink: VehicleInk(paint: paint))
+      SketchView(sketch: blueprint.behindWheels, ink: ink)
       if blueprint.dustIsBehindWheels { film(blueprint) }
       GeometryReader { geometry in
         let scale = geometry.size.width / VehicleBlueprint.canvas.width
@@ -53,10 +58,14 @@ public struct VehicleArt: View, Animatable {
           WheelArt(style: wheel.style)
             .frame(width: wheel.radius * 2 * scale, height: wheel.radius * 2 * scale)
             .rotationEffect(.degrees(wheelAngle))
+            .visualEffect { [rollsWithScroll] content, geometry in
+              let moved = rollsWithScroll ? geometry.frame(in: .scrollView(axis: .horizontal)).midX : 0
+              return content.rotationEffect(.radians(moved / max(geometry.size.width / 2, 1)))
+            }
             .position(x: wheel.center.x * scale, y: wheel.center.y * scale)
         }
       }
-      SketchView(sketch: blueprint.inFrontOfWheels, ink: VehicleInk(paint: paint))
+      SketchView(sketch: blueprint.inFrontOfWheels, ink: ink)
       LampView(blueprint: blueprint, headlights: headlights)
       if !blueprint.dustIsBehindWheels { film(blueprint) }
     }

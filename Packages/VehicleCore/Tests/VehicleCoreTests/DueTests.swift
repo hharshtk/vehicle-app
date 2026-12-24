@@ -272,3 +272,73 @@ struct ReminderTests {
 extension PlannedReminder {
   var isPayment: Bool { if case .payment = subject { true } else { false } }
 }
+
+/// A reminder that was put off until tomorrow must not come back once the matter is settled.
+@Suite("Reminder topics")
+struct ReminderTopicTests {
+  private func open(_ due: [DueItem], _ payments: [RecurringPayment] = [], _ records: [PaymentRecord] = [], today: String) -> Set<String> {
+    ReminderPlanner.openTopics(due: due, payments: payments, records: records, today: day(today))
+  }
+
+  private func due(_ garage: Garage, documents: [VehicleDocument] = [], today: String) -> [DueItem] {
+    DueItem.list([garage.analysis], documents: documents, payments: [], records: [], today: day(today))
+  }
+
+  @Test func payingClosesOnlyThatPeriod() throws {
+    let payment = cleaner("2027-01-10", anchor: 10)
+    let reminders = ReminderPlanner.plan(due: [], payments: [payment], records: [], now: noon("2027-01-09"))
+    let january = try #require(reminders.first).topic
+    // February is due too, and nobody has paid January yet.
+    #expect(open([], [payment], today: "2027-02-10").count == 2)
+    #expect(open([], [payment], today: "2027-02-10").contains(january))
+
+    let period = try #require(payment.nextOpenPeriod([]))
+    let paid = payment.pay(period, at: noon("2027-02-10")).record
+    #expect(!open([], [payment], [paid], today: "2027-02-10").contains(january))
+    #expect(open([], [payment], [paid], today: "2027-02-10").count == 1)
+  }
+
+  @Test func aStoppedPaymentHasNothingOpen() {
+    var payment = cleaner("2027-01-10", anchor: 10)
+    payment.isActive = false
+    #expect(open([], [payment], today: "2027-01-12").isEmpty)
+  }
+
+  @Test func renewingClosesTheOldEndDate() throws {
+    let garage = Garage()
+    let old = VehicleDocument(vehicleID: garage.vehicle.id, type: .insurance, expiresOn: day("2027-01-12"))
+    let before = due(garage, documents: [old], today: "2027-01-05")
+    let topic = try #require(ReminderPlanner.plan(due: before, payments: [], records: [], now: noon("2027-01-04")).first).topic
+    #expect(open(before, today: "2027-01-05") == [topic])
+
+    let renewed = old.renewed(until: day("2028-01-12"), cost: nil, title: "Insurance", at: noon("2027-01-05")).document
+    #expect(!open(due(garage, documents: [renewed], today: "2027-01-05"), today: "2027-01-05").contains(topic))
+  }
+
+  @Test func aServiceStaysOpenWhileItsEstimateMoves() throws {
+    var garage = Garage(start: "2026-10-01", odometer: 20_000)
+    garage.read("2026-11-30", 21_800)
+    let oil = ServicePlan(
+      vehicleID: garage.vehicle.id, item: .oil, everyDistance: .km(3_000), startedOn: day("2026-10-01"), startedAt: .km(20_000))
+
+    func list(_ readings: [OdometerReading], _ expenses: [Expense] = [], _ items: [ServiceRecordItem] = [], today: String) -> [DueItem] {
+      let history = VehicleHistory(
+        vehicle: garage.vehicle, readings: readings, expenses: expenses, serviceItems: items, servicePlans: [oil])
+      return DueItem.list([VehicleAnalysis(history)], documents: [], payments: [], records: [], today: day(today))
+    }
+    let first = list(garage.readings, today: "2026-12-10")
+    let topic = try #require(ReminderPlanner.plan(due: first, payments: [], records: [], now: noon("2026-12-10")).first).topic
+
+    garage.read("2026-12-20", 22_500)
+    let moved = list(garage.readings, today: "2026-12-21")
+    #expect(moved.first?.dueOn != first.first?.dueOn)
+    #expect(open(moved, today: "2026-12-21") == [topic])
+
+    let service = Expense(
+      vehicleID: garage.vehicle.id, moment: noon("2026-12-22"), category: .service, title: "", amount: Money(2_000, "INR"),
+      odometer: .km(22_600))
+    let done = list(
+      garage.readings, [service], [ServiceRecordItem(expenseID: service.id, planID: oil.id, item: .oil)], today: "2026-12-22")
+    #expect(!open(done, today: "2026-12-22").contains(topic))
+  }
+}

@@ -1,0 +1,83 @@
+import DesignSystem
+import SwiftUI
+import VehicleCore
+
+/// One entry in a list: what, when and how much.
+struct LogRow: View {
+  @Environment(GarageModel.self) private var model
+  let item: LogItem
+  var showsVehicle = false
+
+  var body: some View {
+    HStack(spacing: Spacing.s) {
+      CategoryBadge(model.style(item))
+      VStack(alignment: .leading, spacing: 2) {
+        Text(model.title(item)).font(.body.weight(.medium)).lineLimit(2)
+        Text(details).font(.footnote).foregroundStyle(Palette.secondaryText.color).lineLimit(2)
+      }
+      Spacer(minLength: Spacing.xs)
+      VStack(alignment: .trailing, spacing: 2) {
+        Text(value).font(.body.weight(.semibold)).monospacedDigit()
+        if let economy {
+          Text(economy).font(.footnote).foregroundStyle(Palette.secondaryText.color).monospacedDigit()
+        }
+      }
+      .multilineTextAlignment(.trailing)
+    }
+    .frame(minHeight: minimumTouchTarget)
+    .contentShape(.rect)
+    .accessibilityElement(children: .combine)
+  }
+
+  private var details: String {
+    var parts = [model.format.day(item.moment.localDate, today: model.context.today)]
+    switch item {
+    case .energy(let entry):
+      parts.append(model.format.quantity(entry.quantity))
+      if !entry.isFull { parts.append(String(localized: "partial", comment: "A fill-up that did not fill the tank")) }
+      if !entry.station.isEmpty { parts.append(entry.station) }
+    case .expense(let expense, let jobs):
+      if !jobs.isEmpty && !expense.title.isEmpty { parts.append(jobs.map(\.name).formatted(.list(type: .and))) }
+      if !expense.vendor.isEmpty { parts.append(expense.vendor) }
+    case .reading: break
+    }
+    if showsVehicle, let name = model.vehicle(item.vehicleID)?.vehicle.name { parts.append(name) }
+    return parts.joined(separator: " · ")
+  }
+
+  private var value: String {
+    if let amount = item.amount { return model.format.money(amount) }
+    guard case .reading(let reading) = item else { return "" }
+    return switch reading.kind {
+    case .manual(let distance): model.format.distance(distance)
+    case .replacement(_, let start): model.format.distance(start)
+    }
+  }
+
+  private var economy: String? {
+    guard let vehicle = model.vehicle(item.vehicleID), let economy = vehicle.economies[item.id] else { return nil }
+    return model.format.economy(economy, in: vehicle.vehicle.economyUnit)
+  }
+}
+
+extension GarageModel {
+  func title(_ item: LogItem) -> String {
+    switch item {
+    case .energy(let entry): entry.source == .electric ? String(localized: "Charge") : String(localized: "Fill-up")
+    case .expense(let expense, let jobs):
+      if !expense.title.isEmpty {
+        expense.title
+      } else if !jobs.isEmpty {
+        jobs.map(\.name).formatted(.list(type: .and))
+      } else {
+        String(localized: style(item).name)
+      }
+    case .reading(let reading):
+      if case .replacement = reading.kind {
+        String(localized: "Odometer replaced")
+      } else {
+        String(localized: "Odometer")
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Readings on fuel entries and expenses stay there. `OdometerTimeline` joins them all.
 public struct OdometerReading: VehicleRecord {
-  public enum Kind: Hashable, Codable, Sendable {
+  public enum Kind: Hashable, Sendable {
     case manual(Distance)
     case replacement(oldFinal: Distance, newStart: Distance)
   }
@@ -21,6 +21,31 @@ public struct OdometerReading: VehicleRecord {
     self.moment = moment
     self.kind = kind
     self.stamp = stamp
+  }
+}
+
+/// Written as `{"reading": …}` or `{"oldFinal": …, "newStart": …}`.
+extension OdometerReading.Kind: Codable {
+  private enum Key: CodingKey { case reading, oldFinal, newStart }
+
+  public init(from decoder: any Decoder) throws {
+    let values = try decoder.container(keyedBy: Key.self)
+    if let reading = try values.decodeIfPresent(Distance.self, forKey: .reading) {
+      self = .manual(reading)
+    } else {
+      self = .replacement(
+        oldFinal: try values.decode(Distance.self, forKey: .oldFinal), newStart: try values.decode(Distance.self, forKey: .newStart))
+    }
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var values = encoder.container(keyedBy: Key.self)
+    switch self {
+    case .manual(let reading): try values.encode(reading, forKey: .reading)
+    case .replacement(let oldFinal, let newStart):
+      try values.encode(oldFinal, forKey: .oldFinal)
+      try values.encode(newStart, forKey: .newStart)
+    }
   }
 }
 
@@ -89,6 +114,24 @@ extension ExpenseCategory: RawRepresentable, Codable {
   public var rawValue: String {
     if case .custom(let id) = self { return "custom:\(id.uuidString.lowercased())" }
     return String(describing: self)
+  }
+}
+
+/// A kind of expense the owner added. Expenses point to it with `ExpenseCategory.custom`.
+public struct CustomCategory: VehicleRecord {
+  public static let defaultSymbol = "tag.fill"
+
+  public var id: UUID
+  public var name: String
+  /// Name of an SF Symbol.
+  public var symbol: String
+  public var stamp: Stamp
+
+  public init(id: UUID = UUID(), name: String, symbol: String = defaultSymbol, stamp: Stamp = .unsaved) {
+    self.id = id
+    self.name = name
+    self.symbol = symbol
+    self.stamp = stamp
   }
 }
 

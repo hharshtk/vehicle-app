@@ -71,7 +71,7 @@ struct SchemaTests {
 
   @Test func everyRecordHasAnIDAndStamps() async throws {
     let byTable = Dictionary(grouping: try await columns(), by: \.table)
-    #expect(byTable.count == 11)
+    #expect(byTable.count == 12)
     for (table, columns) in byTable where table != "attachmentFiles" {
       let names = Set(columns.map(\.name))
       #expect(names.isSuperset(of: ["id", "createdAt", "updatedAt", "deletedAt"]), "\(table)")

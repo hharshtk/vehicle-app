@@ -6,6 +6,8 @@ import SwiftUI
 extension Font {
   /// The one big number on a screen.
   public static var heroNumber: Font { number(.largeTitle) }
+  /// One digit on the odometer.
+  static var odometer: Font { number(.title) }
   /// The main number on a card.
   public static var cardNumber: Font { number(.title2) }
 

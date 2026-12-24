@@ -19,6 +19,7 @@ public struct RGB: Hashable, Sendable {
     self.init(value)
   }
 
+  /// Reads `0xRRGGBB`.
   init(_ value: UInt32) {
     self.init(
       red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)

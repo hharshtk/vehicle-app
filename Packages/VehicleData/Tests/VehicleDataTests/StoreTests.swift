@@ -34,6 +34,12 @@ func fill(_ vehicle: Vehicle, day: Double = 1, odometer: Decimal = 6_500, liters
     calculatedField: .total, isFull: full, station: "Highway", note: "Windy")
 }
 
+extension GarageStore {
+  func vehicles() async throws -> [Vehicle] { try await contents().vehicles }
+  func history(of id: UUID) async throws -> VehicleHistory? { try await contents().histories.first { $0.vehicle.id == id } }
+  func attachments(of owner: UUID) async throws -> [VehicleCore.Attachment] { try await contents().attachments.filter { $0.ownerID == owner } }
+}
+
 @Suite("Store")
 struct StoreTests {
   let clock = TestClock()
@@ -71,24 +77,27 @@ struct StoreTests {
     let record = PaymentRecord(
       recurringPaymentID: payment.id, period: "2026-02", dueOn: CalendarDate("2026-02-28")!, amount: Money(600, "JPY"),
       paidOn: CalendarDate("2026-03-01"), status: .paid, expenseID: expense.id)
+    let category = CustomCategory(name: "Car club", symbol: "flag.fill")
     let photo = Attachment(
       ownerType: .expense, ownerID: expense.id, fileName: "bill.heic", contentType: "public.heic", byteCount: 3)
     let file = AttachmentFile(file: Data([1, 2, 3]), thumbnail: Data([9]))
 
-    try await store.save([vehicle, entry, manual, replaced, plan, expense, item, document, payment, record])
+    try await store.save([vehicle, entry, manual, replaced, plan, expense, item, document, payment, record, category])
     try await store.save(photo, file: file)
 
-    let history = try #require(try await store.history(of: vehicle.id))
+    let contents = try await store.contents()
+    let history = try #require(contents.histories.first)
     #expect(history.vehicle == saved(vehicle))
     #expect(history.energyEntries == [saved(entry)])
     #expect(history.readings == [saved(manual), saved(replaced)])
     #expect(history.expenses == [saved(expense)])
     #expect(history.serviceItems == [saved(item)])
     #expect(history.servicePlans == [saved(plan)])
-    #expect(try await store.documents(of: vehicle.id) == [saved(document)])
-    #expect(try await store.recurringPayments() == [saved(payment)])
-    #expect(try await store.paymentRecords(of: payment.id) == [saved(record)])
-    #expect(try await store.attachments(of: expense.id) == [saved(photo)])
+    #expect(contents.documents == [saved(document)])
+    #expect(contents.payments == [saved(payment)])
+    #expect(contents.paymentRecords == [saved(record)])
+    #expect(contents.categories == [saved(category)])
+    #expect(contents.attachments == [saved(photo)])
     #expect(try await store.file(of: photo.id) == file)
   }
 
@@ -116,6 +125,23 @@ struct StoreTests {
     let orphan = fill(car())  // Its vehicle was never saved.
     await #expect(throws: (any Error).self) { try await store.save([fill(vehicle), orphan]) }
     #expect(try await store.history(of: vehicle.id)?.energyEntries.isEmpty == true)
+  }
+
+  /// A paid period points to its expense. Callers must not have to know which one goes first.
+  @Test func recordsSavedTogetherMayComeInAnyOrder() async throws {
+    let store = try store()
+    let vehicle = car()
+    let payment = RecurringPayment(
+      vehicleID: vehicle.id, payee: "Ravi", category: .cleaning, amount: Money(500, "INR"),
+      rule: RecurrenceRule(frequency: .monthly, start: CalendarDate("2026-01-31")!, anchorDay: 31))
+    let period = try #require(payment.nextOpenPeriod([]))
+    let settled = payment.pay(period, at: moment(30))
+    let expense = try #require(settled.expense)
+    try await store.save([settled.record, expense, payment, vehicle])
+
+    let contents = try await store.contents()
+    #expect(contents.paymentRecords.map(\.expenseID) == [expense.id])
+    #expect(contents.histories.first?.expenses.map(\.id) == [expense.id])
   }
 
   @Test func undoBringsBackTheEntryAndItsPhoto() async throws {
@@ -174,6 +200,53 @@ struct StoreTests {
     #expect(try await reopened.history(of: vehicle.id)?.energyEntries.count == 1)
   }
 
+  /// Two vehicles share every table, so each must get back only its own records.
+  @Test func eachVehicleGetsItsOwnRecords() async throws {
+    let store = try store()
+    let (first, second) = (car(), car())
+    let (a, b) = (fill(first), fill(second))
+    let service = Expense(vehicleID: second.id, moment: moment(3), category: .service, title: "Oil", amount: Money(10, "INR"))
+    let job = ServiceRecordItem(expenseID: service.id, item: .oil)
+    try await store.save([first, second, a, b, service, job])
+    let histories = try await store.contents().histories
+    #expect(histories.first { $0.vehicle.id == first.id }?.energyEntries.map(\.id) == [a.id])
+    #expect(histories.first { $0.vehicle.id == first.id }?.serviceItems.isEmpty == true)
+    #expect(histories.first { $0.vehicle.id == second.id }?.serviceItems.map(\.id) == [job.id])
+  }
+
+  @Test func whatBelongsToADeletedVehicleIsHiddenToo() async throws {
+    let store = try store()
+    let vehicle = car()
+    let document = VehicleDocument(vehicleID: vehicle.id, type: .insurance)
+    let payment = RecurringPayment(
+      vehicleID: vehicle.id, payee: "Cleaner", category: .cleaning, amount: Money(1, "INR"),
+      rule: RecurrenceRule(frequency: .monthly, start: CalendarDate("2026-01-31")!, anchorDay: 31))
+    let paid = PaymentRecord(
+      recurringPaymentID: payment.id, period: "2026-01", dueOn: CalendarDate("2026-01-31")!, amount: payment.amount)
+    try await store.save([vehicle, document, payment, paid])
+    try await store.delete([vehicle])
+    let hidden = try await store.contents()
+    #expect(hidden.documents.isEmpty && hidden.payments.isEmpty && hidden.paymentRecords.isEmpty)
+    try await store.restore([vehicle])
+    let back = try await store.contents()
+    #expect(back.documents.count == 1 && back.payments.count == 1 && back.paymentRecords.count == 1)
+  }
+
+  @Test func deleteEverythingLeavesNoRow() async throws {
+    let store = try store()
+    let vehicle = car()
+    let photo = Attachment(ownerType: .vehicle, ownerID: vehicle.id, fileName: "a", contentType: "x", byteCount: 1)
+    let general = RecurringPayment(
+      payee: "Parking", category: .parking, amount: Money(1, "INR"),
+      rule: RecurrenceRule(frequency: .monthly, start: CalendarDate("2026-01-31")!, anchorDay: 31))
+    try await store.save([vehicle, fill(vehicle), general, CustomCategory(name: "Club")])
+    try await store.save(photo, file: AttachmentFile(file: Data([1])))
+    try await store.deleteEverything()
+    for table in ["vehicles", "energyEntries", "recurringPayments", "customCategories", "attachments", "attachmentFiles"] {
+      #expect(try await count(table, store) == 0, "\(table)")
+    }
+  }
+
   @Test func twoPhonesMarkingOnePaymentMakeOneRecord() async throws {
     let store = try store()
     let payment = RecurringPayment(
@@ -186,7 +259,7 @@ struct StoreTests {
     }
     try await store.save([payment, paid()])
     try await store.save([paid()])
-    #expect(try await store.paymentRecords(of: payment.id).count == 1)
+    #expect(try await store.contents().paymentRecords.count == 1)
   }
 
   @Test func fiveThousandEntriesLoadAndCalculateQuickly() async throws {
@@ -203,7 +276,7 @@ struct StoreTests {
     let clock = ContinuousClock()
     var histories: [VehicleHistory] = []
     let time = try await clock.measure {
-      histories = try await store.histories()
+      histories = try await store.contents().histories
       for history in histories { _ = VehicleAnalysis(history).runningCost() }
     }
     #expect(histories.reduce(0) { $0 + $1.energyEntries.count } == 5_000)

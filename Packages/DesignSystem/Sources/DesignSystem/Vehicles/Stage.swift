@@ -22,6 +22,49 @@ public struct StageColors: Hashable, Sendable {
   }
 }
 
+/// The wall, garage door and floor behind a vehicle. Two sets of colours blend while one vehicle makes way for the next.
+public struct StageBackdrop: View {
+  private let from: StageColors
+  private let to: StageColors
+  private let share: Double
+  private let floor: CGFloat
+
+  /// - Parameters:
+  ///   - share: 0 shows the first colours, 1 the second.
+  ///   - floor: Height of the floor.
+  public init(_ from: StageColors, to: StageColors? = nil, share: Double = 0, floor: CGFloat) {
+    self.from = from
+    self.to = to ?? from
+    self.share = share
+    self.floor = floor
+  }
+
+  public var body: some View {
+    let wall = from.wall.color.mix(with: to.wall.color, by: share)
+    let door = wall.mix(with: Palette.card.color, by: 0.34)
+    VStack(spacing: 0) {
+      wall.overlay {
+        GeometryReader { geometry in
+          let width = min(geometry.size.width * 0.88, 520)
+          let height = geometry.size.height * 0.86
+          let panels = max(3, Int(height / 62))
+          UnevenRoundedRectangle(topLeadingRadius: Radius.control, topTrailingRadius: Radius.control)
+            .fill(door)
+            .overlay {
+              ForEach(1..<panels, id: \.self) { seam in
+                wall.frame(height: 2).position(x: width / 2, y: height * Double(seam) / Double(panels))
+              }
+            }
+            .frame(width: width, height: height)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        }
+      }
+      from.floor.color.mix(with: to.floor.color, by: share).frame(height: floor)
+    }
+    .accessibilityHidden(true)
+  }
+}
+
 /// A vehicle with its shadow, as wide as the space it gets.
 public struct VehicleStand: View {
   private let art: VehicleArt

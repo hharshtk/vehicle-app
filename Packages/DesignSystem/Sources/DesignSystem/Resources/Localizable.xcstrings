@@ -1,147 +1,159 @@
 {
-  "sourceLanguage": "en",
-  "version": "1.0",
-  "strings": {
-    "category.accessories": {
-      "comment": "Expense category: things bought for the vehicle.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accessories"
+  "sourceLanguage" : "en",
+  "version" : "1.0",
+  "strings" : {
+    "category.accessories" : {
+      "comment" : "Expense category: things bought for the vehicle.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accessories"
           }
         }
       }
     },
-    "category.charge": {
-      "comment": "Entry type for charging an electric vehicle. A noun.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Charge"
+    "category.charge" : {
+      "comment" : "Entry type for charging an electric vehicle. A noun.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charge"
           }
         }
       }
     },
-    "category.cleaning": {
-      "comment": "Expense category: washing the vehicle.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cleaning"
+    "category.cleaning" : {
+      "comment" : "Expense category: washing the vehicle.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleaning"
           }
         }
       }
     },
-    "category.fines": {
-      "comment": "Expense category: traffic and parking penalties.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fines"
+    "category.fines" : {
+      "comment" : "Expense category: traffic and parking penalties.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fines"
           }
         }
       }
     },
-    "category.fuel": {
-      "comment": "Entry type for petrol, diesel and gas fill-ups.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fuel"
+    "category.fuel" : {
+      "comment" : "Entry type for petrol, diesel and gas fill-ups.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuel"
           }
         }
       }
     },
-    "category.insurance": {
-      "comment": "Expense category.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Insurance"
+    "category.insurance" : {
+      "comment" : "Expense category.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insurance"
           }
         }
       }
     },
-    "category.other": {
-      "comment": "Expense category for anything else.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Other"
+    "category.odometer" : {
+      "comment" : "Entry type for an odometer reading typed on its own.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odometer"
           }
         }
       }
     },
-    "category.parking": {
-      "comment": "Expense category.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parking"
+    "category.other" : {
+      "comment" : "Expense category for anything else.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other"
           }
         }
       }
     },
-    "category.repair": {
-      "comment": "Expense category: fixing something broken.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repair"
+    "category.parking" : {
+      "comment" : "Expense category.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parking"
           }
         }
       }
     },
-    "category.service": {
-      "comment": "Expense category: planned maintenance.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Service"
+    "category.repair" : {
+      "comment" : "Expense category: fixing something broken.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repair"
           }
         }
       }
     },
-    "category.tax": {
-      "comment": "Expense category: road or vehicle tax.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tax"
+    "category.service" : {
+      "comment" : "Expense category: planned maintenance.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service"
           }
         }
       }
     },
-    "category.tolls": {
-      "comment": "Expense category: paid roads and bridges.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tolls"
+    "category.tax" : {
+      "comment" : "Expense category: road or vehicle tax.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tax"
+          }
+        }
+      }
+    },
+    "category.tolls" : {
+      "comment" : "Expense category: paid roads and bridges.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tolls"
           }
         }
       }

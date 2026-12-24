@@ -30,66 +30,47 @@ public struct SQLiteGarageStore: GarageStore {
 
   // MARK: Reading
 
-  public func vehicles() async throws -> [Vehicle] {
+  public func contents() async throws -> GarageContents {
     try await database.read { db in
-      try VehicleRow.where { $0.deletedAt.is(nil) }.order { ($0.createdAt, $0.id) }.fetchAll(db).map { try $0.decoded() }
-    }
-  }
+      let vehicles = try VehicleRow.where { $0.deletedAt.is(nil) }.order { ($0.createdAt, $0.id) }.fetchAll(db)
+        .map { try $0.decoded() }
+      let readings = try OdometerReadingRow.where { $0.deletedAt.is(nil) }.order(by: \.date).fetchAll(db)
+        .map { try $0.decoded() }
+      let entries = try EnergyEntryRow.where { $0.deletedAt.is(nil) }.order(by: \.date).fetchAll(db).map { try $0.decoded() }
+      let expenses = try ExpenseRow.where { $0.deletedAt.is(nil) }.order(by: \.date).fetchAll(db).map { try $0.decoded() }
+      let items = try ServiceItemRow.where { $0.deletedAt.is(nil) }.order(by: \.createdAt).fetchAll(db)
+        .map { try $0.decoded() }
+      let plans = try ServicePlanRow.where { $0.deletedAt.is(nil) }.order(by: \.createdAt).fetchAll(db)
+        .map { try $0.decoded() }
 
-  public func history(of vehicleID: UUID) async throws -> VehicleHistory? {
-    try await database.read { db in
-      guard let row = try VehicleRow.where({ $0.id.eq(vehicleID) && $0.deletedAt.is(nil) }).fetchOne(db) else { return nil }
-      return try Self.history(of: row, db)
-    }
-  }
+      let readingsOf = Dictionary(grouping: readings, by: \.vehicleID)
+      let entriesOf = Dictionary(grouping: entries, by: \.vehicleID)
+      let expensesOf = Dictionary(grouping: expenses, by: \.vehicleID)
+      let itemsOf = Dictionary(grouping: items, by: \.expenseID)
+      let plansOf = Dictionary(grouping: plans, by: \.vehicleID)
+      let histories = vehicles.map { vehicle in
+        let expenses = expensesOf[vehicle.id] ?? []
+        return VehicleHistory(
+          vehicle: vehicle, readings: readingsOf[vehicle.id] ?? [], energyEntries: entriesOf[vehicle.id] ?? [],
+          expenses: expenses, serviceItems: expenses.flatMap { itemsOf[$0.id] ?? [] }, servicePlans: plansOf[vehicle.id] ?? [])
+      }
 
-  public func histories() async throws -> [VehicleHistory] {
-    try await database.read { db in
-      try VehicleRow.where { $0.deletedAt.is(nil) }.order { ($0.createdAt, $0.id) }.fetchAll(db)
-        .map { try Self.history(of: $0, db) }
-    }
-  }
-
-  private static func history(of row: VehicleRow, _ db: Database) throws -> VehicleHistory {
-    let id = row.id
-    let expenses = ExpenseRow.where { $0.vehicleID.eq(id) && $0.deletedAt.is(nil) }
-    return VehicleHistory(
-      vehicle: try row.decoded(),
-      readings: try OdometerReadingRow.where { $0.vehicleID.eq(id) && $0.deletedAt.is(nil) }.order(by: \.date)
-        .fetchAll(db).map { try $0.decoded() },
-      energyEntries: try EnergyEntryRow.where { $0.vehicleID.eq(id) && $0.deletedAt.is(nil) }.order(by: \.date)
-        .fetchAll(db).map { try $0.decoded() },
-      expenses: try expenses.order(by: \.date).fetchAll(db).map { try $0.decoded() },
-      serviceItems: try ServiceItemRow.where { $0.deletedAt.is(nil) && $0.expenseID.in(expenses.select(\.id)) }
-        .order(by: \.createdAt).fetchAll(db).map { try $0.decoded() },
-      servicePlans: try ServicePlanRow.where { $0.vehicleID.eq(id) && $0.deletedAt.is(nil) }.order(by: \.createdAt)
-        .fetchAll(db).map { try $0.decoded() })
-  }
-
-  public func documents(of vehicleID: UUID) async throws -> [VehicleDocument] {
-    try await database.read { db in
-      try DocumentRow.where { $0.vehicleID.eq(vehicleID) && $0.deletedAt.is(nil) }.order(by: \.createdAt)
-        .fetchAll(db).map { try $0.decoded() }
-    }
-  }
-
-  public func recurringPayments() async throws -> [RecurringPayment] {
-    try await database.read { db in
-      try RecurringPaymentRow.where { $0.deletedAt.is(nil) }.order(by: \.createdAt).fetchAll(db).map { try $0.decoded() }
-    }
-  }
-
-  public func paymentRecords(of recurringPaymentID: UUID) async throws -> [PaymentRecord] {
-    try await database.read { db in
-      try PaymentRecordRow.where { $0.recurringPaymentID.eq(recurringPaymentID) && $0.deletedAt.is(nil) }
-        .order(by: \.dueOn).fetchAll(db).map { try $0.decoded() }
-    }
-  }
-
-  public func attachments(of ownerID: UUID) async throws -> [Attachment] {
-    try await database.read { db in
-      try AttachmentRow.where { $0.ownerID.eq(ownerID) && $0.deletedAt.is(nil) }.order(by: \.createdAt)
-        .fetchAll(db).map { try $0.decoded() }
+      // Records of a deleted vehicle are not deleted themselves, so leave them out here.
+      let known = Set(vehicles.map(\.id))
+      let payments = try RecurringPaymentRow.where { $0.deletedAt.is(nil) }.order(by: \.createdAt).fetchAll(db)
+        .map { try $0.decoded() }.filter { $0.vehicleID.map(known.contains) ?? true }
+      let paymentIDs = Set(payments.map(\.id))
+      return GarageContents(
+        histories: histories,
+        documents: try DocumentRow.where { $0.deletedAt.is(nil) }.order(by: \.createdAt).fetchAll(db)
+          .map { try $0.decoded() }.filter { known.contains($0.vehicleID) },
+        payments: payments,
+        paymentRecords: try PaymentRecordRow.where { $0.deletedAt.is(nil) }.order(by: \.dueOn).fetchAll(db)
+          .map { try $0.decoded() }.filter { paymentIDs.contains($0.recurringPaymentID) },
+        categories: try CustomCategoryRow.where { $0.deletedAt.is(nil) }.order(by: \.name).fetchAll(db)
+          .map { try $0.decoded() },
+        attachments: try AttachmentRow.where { $0.deletedAt.is(nil) }.order(by: \.createdAt).fetchAll(db)
+          .map { try $0.decoded() })
     }
   }
 
@@ -102,19 +83,16 @@ public struct SQLiteGarageStore: GarageStore {
 
   // MARK: Writing
 
-  public func save(_ records: [any VehicleRecord]) async throws {
+  public func save(_ records: [any VehicleRecord], files: [UUID: AttachmentFile]) async throws {
     let now = now()
     try await database.write { db in
+      // Checks the links between records at the end, so they may come in any order.
+      try #sql("PRAGMA defer_foreign_keys = ON").execute(db)
       for record in records { try Self.upsert(record, at: now, db) }
-    }
-  }
-
-  public func save(_ attachment: Attachment, file: AttachmentFile) async throws {
-    let now = now()
-    try await database.write { db in
-      try Self.upsert(attachment, at: now, db)
-      let row = AttachmentFileRow(attachmentID: attachment.id, file: file.file, thumbnail: file.thumbnail)
-      try AttachmentFileRow.upsert { AttachmentFileRow.Draft(row) }.execute(db)
+      for (attachmentID, file) in files {
+        let row = AttachmentFileRow(attachmentID: attachmentID, file: file.file, thumbnail: file.thumbnail)
+        try AttachmentFileRow.upsert { AttachmentFileRow.Draft(row) }.execute(db)
+      }
     }
   }
 
@@ -131,6 +109,7 @@ public struct SQLiteGarageStore: GarageStore {
     case let model as OdometerReading: try write(model, as: OdometerReadingRow.self)
     case let model as EnergyEntry: try write(model, as: EnergyEntryRow.self)
     case let model as Expense: try write(model, as: ExpenseRow.self)
+    case let model as CustomCategory: try write(model, as: CustomCategoryRow.self)
     case let model as ServicePlan: try write(model, as: ServicePlanRow.self)
     case let model as ServiceRecordItem: try write(model, as: ServiceItemRow.self)
     case let model as VehicleDocument: try write(model, as: DocumentRow.self)
@@ -190,6 +169,7 @@ public struct SQLiteGarageStore: GarageStore {
     case is OdometerReading: OdometerReadingRow.tableName
     case is EnergyEntry: EnergyEntryRow.tableName
     case is Expense: ExpenseRow.tableName
+    case is CustomCategory: CustomCategoryRow.tableName
     case is ServicePlan: ServicePlanRow.tableName
     case is ServiceRecordItem: ServiceItemRow.tableName
     case is VehicleDocument: DocumentRow.tableName
@@ -227,7 +207,18 @@ public struct SQLiteGarageStore: GarageStore {
       try ExpenseRow.where { $0.deletedAt < records }.delete().execute(db)
       try EnergyEntryRow.where { $0.deletedAt < records }.delete().execute(db)
       try OdometerReadingRow.where { $0.deletedAt < records }.delete().execute(db)
+      try CustomCategoryRow.where { $0.deletedAt < records }.delete().execute(db)
       try VehicleRow.where { $0.deletedAt < records }.delete().execute(db)
+    }
+  }
+
+  public func deleteEverything() async throws {
+    try await database.write { db in
+      // Removing a vehicle or a payment removes what belongs to it.
+      try AttachmentRow.delete().execute(db)
+      try RecurringPaymentRow.delete().execute(db)
+      try VehicleRow.delete().execute(db)
+      try CustomCategoryRow.delete().execute(db)
     }
   }
 }

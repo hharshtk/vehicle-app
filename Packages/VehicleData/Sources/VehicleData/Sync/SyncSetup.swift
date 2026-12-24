@@ -8,7 +8,7 @@ enum SyncSetup {
       for: database,
       tables: VehicleRow.self, OdometerReadingRow.self, EnergyEntryRow.self, ExpenseRow.self, ServicePlanRow.self,
       ServiceItemRow.self, DocumentRow.self, RecurringPaymentRow.self, PaymentRecordRow.self, AttachmentRow.self,
-      AttachmentFileRow.self,
+      AttachmentFileRow.self, CustomCategoryRow.self,
       startImmediately: false,
       delegate: delegate
     )

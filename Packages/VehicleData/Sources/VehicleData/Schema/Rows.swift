@@ -256,6 +256,30 @@ struct ExpenseRow: StoredRow, Identifiable {
   }
 }
 
+@Table("customCategories")
+struct CustomCategoryRow: StoredRow, Identifiable {
+  let id: UUID
+  var name: String
+  var symbol: String
+  var createdAt: Date
+  var updatedAt: Date
+  var deletedAt: Date?
+
+  init(_ category: CustomCategory) {
+    id = category.id
+    name = category.name
+    symbol = category.symbol
+    createdAt = category.stamp.createdAt
+    updatedAt = category.stamp.updatedAt
+    deletedAt = category.stamp.deletedAt
+  }
+
+  func decoded() throws -> CustomCategory {
+    CustomCategory(
+      id: id, name: name, symbol: symbol, stamp: Stamp(createdAt: createdAt, updatedAt: updatedAt, deletedAt: deletedAt))
+  }
+}
+
 @Table("servicePlans")
 struct ServicePlanRow: StoredRow, Identifiable {
   let id: UUID

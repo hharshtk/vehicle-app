@@ -123,6 +123,14 @@ enum Migrations {
     ) STRICT
     """,
     """
+    CREATE TABLE "customCategories" (
+      \(key),
+      "name" \(text),
+      "symbol" \(fallback("tag.fill")),
+      \(stamps)
+    ) STRICT
+    """,
+    """
     CREATE TABLE "servicePlans" (
       \(key),
       "vehicleID" \(parent("vehicles")),
