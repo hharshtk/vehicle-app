@@ -62,6 +62,7 @@ private struct SheetContent: View {
       EntryDetailView(item: item) { router.sheet = .edit(item) }.zooms(from: ZoomID(tab: router.tab, item: item.id.uuidString))
     case .newVehicle: VehicleSetupView(isFirst: false)
     case .vehicle(let id): VehicleDetailView(vehicleID: id)
+    case .plate(let id): PlateSheet(vehicleID: id)
     case .settings: SettingsView()
     }
   }

@@ -45,7 +45,6 @@ private struct GarageContent: View {
     ScrollView {
       VStack(spacing: 0) {
         StageView(snapshot: snapshot)
-          .containerRelativeFrame(.vertical) { height, _ in StageView.height(in: height) }
         VStack(spacing: Spacing.l) {
           VStack(spacing: Spacing.xxs) {
             MileageCard(snapshot: snapshot)

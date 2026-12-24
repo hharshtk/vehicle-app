@@ -9,6 +9,7 @@ struct VehicleDetailView: View {
   @State private var form: UpkeepForm?
   @State private var path: [Upkeep] = []
   @State private var isEditing = false
+  @State private var isEditingPlate = false
   @State private var isDeleting = false
   let vehicleID: UUID
 
@@ -41,13 +42,16 @@ struct VehicleDetailView: View {
           ToolbarItem(placement: .topBarTrailing) { Button("Edit") { isEditing = true } }
         }
         .sheet(isPresented: $isEditing) { VehicleEditView(vehicle: snapshot.vehicle) }
+        .sheet(isPresented: $isEditingPlate) { PlateSheet(vehicleID: vehicleID) }
       }
     }
     .upkeepForms($form)
   }
 
   private func stage(_ snapshot: VehicleSnapshot) -> some View {
-    CarStageView(type: snapshot.vehicle.bodyType, paint: snapshot.paint, dust: snapshot.visibleDust)
+    CarStageView(
+      look: snapshot.look, active: !isEditing && !isEditingPlate && form == nil && path.isEmpty, onPlateTap: { isEditingPlate = true }
+    )
       .frame(height: 220)
       .accessibilityElement()
       .accessibilityLabel("\(snapshot.vehicle.name), \(snapshot.vehicle.bodyType.name)")

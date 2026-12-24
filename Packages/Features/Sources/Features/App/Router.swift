@@ -19,6 +19,7 @@ final class Router {
     case detail(LogItem)
     case newVehicle
     case vehicle(UUID)
+    case plate(UUID)
     case settings
 
     var id: String {
@@ -29,6 +30,7 @@ final class Router {
       case .detail(let item): "detail-\(item.id)"
       case .newVehicle: "newVehicle"
       case .vehicle(let id): "vehicle-\(id)"
+      case .plate(let id): "plate-\(id)"
       case .settings: "settings"
       }
     }

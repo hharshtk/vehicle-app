@@ -23,6 +23,7 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 - `scripts/build.sh [Debug|Release]` builds the app for the simulator. Run one at a time: they share a build folder. Release treats warnings as errors.
 - `scripts/install.sh` builds the app, installs it over the old version on the owner's iPhone and opens it. Never uninstall the app: that erases the owner's entries.
 - `scripts/screenshots.sh <folder>` takes light, dark and largest-text screenshots. `SIMULATOR="iPhone Duo"` picks another device. Leave simulators the owner has running alone.
+- `cd Packages/Garage3D && RENDER_TO=<folder> swift test --filter gallery` draws the 3D vehicle from every side and in every paint, on the Mac in seconds. Look at these before a simulator.
 - Logs go to `build/`, which git ignores.
 - The app name, bundle ID and team ID live only in `Config/App.xcconfig`.
 
@@ -38,6 +39,9 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 - `VehicleCore`: models, units, all calculations. Foundation only; never import SwiftUI, UIKit or another Apple UI framework.
 - `VehicleData`: database, migrations, sync, import and export. The only module that imports SQLiteData.
 - `DesignSystem`, `Garage3D` (behind `VehicleStage`, with a 2D fallback), `Features` (one folder per screen). App and widget targets are thin shells.
+- 3D vehicles are built in Swift: one smooth `Solid` per body type, then windows, lamps and gaps are cut out of it. At most 60,000 triangles. A `Car_<bodytype>.usdz` in the app with the part names of the asset contract replaces a built model by itself.
+- `RealityView` cannot be paused, so `Studio` uses `RealityRenderer` and draws one picture per call. Keep it that way. RealityKit materials can only be made on the main thread.
+- The number plate shows the registration. It never leaves the app: not in notifications, widgets, logs or shared images.
 - Views never calculate mileage or cost. Use `@Observable` view models. Inject clock, locale and calendar.
 - No database work on the main thread. No Lottie, no SceneKit. Rive only if the owner supplies `.riv` files.
 

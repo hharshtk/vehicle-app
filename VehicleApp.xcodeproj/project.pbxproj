@@ -206,6 +206,7 @@
 				A10000000000000000000004 /* XCLocalSwiftPackageReference "Packages/VehicleCore" */,
 				A10000000000000000000005 /* XCLocalSwiftPackageReference "Packages/VehicleData" */,
 				A10000000000000000000006 /* XCLocalSwiftPackageReference "Packages/DesignSystem" */,
+				A1000000000000000000000B /* XCLocalSwiftPackageReference "Packages/Garage3D" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000042 /* Products */;
@@ -490,6 +491,10 @@
 		A10000000000000000000006 /* XCLocalSwiftPackageReference "Packages/DesignSystem" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/DesignSystem;
+		};
+		A1000000000000000000000B /* XCLocalSwiftPackageReference "Packages/Garage3D" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Garage3D;
 		};
 /* End XCLocalSwiftPackageReference section */
 

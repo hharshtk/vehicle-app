@@ -22,7 +22,7 @@ struct VehicleEditView: View {
     return GarageForm {
       Section {
         VStack(spacing: Spacing.m) {
-          CarStageView(type: draft.bodyType, paint: draft.paint).frame(height: 190)
+          CarStageView(look: draft.look).id(draft.bodyType).frame(height: 190)
           BodyTypePicker(selection: $draft.bodyType)
           PaintPicker(selection: $draft.paint)
         }

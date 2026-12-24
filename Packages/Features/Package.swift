@@ -10,6 +10,7 @@ let package = Package(
     .package(path: "../VehicleCore"),
     .package(path: "../VehicleData"),
     .package(path: "../DesignSystem"),
+    .package(path: "../Garage3D"),
   ],
   targets: [
     .target(
@@ -18,6 +19,7 @@ let package = Package(
         .product(name: "VehicleCore", package: "VehicleCore"),
         .product(name: "VehicleData", package: "VehicleData"),
         .product(name: "DesignSystem", package: "DesignSystem"),
+        .product(name: "Garage3D", package: "Garage3D"),
       ]
     )
     // Its tests run on a simulator, so they are a target of the Xcode project. See scripts/test-app.sh.

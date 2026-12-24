@@ -3,7 +3,7 @@
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 
-packages=(VehicleCore VehicleData DesignSystem)
+packages=(VehicleCore VehicleData DesignSystem Garage3D)
 pids=()
 for package in "${packages[@]}"; do
   # Use the locked versions, so nothing waits for the network or the shared package cache.

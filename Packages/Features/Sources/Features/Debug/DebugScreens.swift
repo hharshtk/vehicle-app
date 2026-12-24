@@ -36,6 +36,7 @@ extension Router {
     case "odometer": sheet = .add(.odometer)
     case "settings": sheet = .settings
     case "vehicle": sheet = model.current.map { .vehicle($0.id) }
+    case "plate": sheet = model.current.map { .plate($0.id) }
     case "newVehicle": sheet = .newVehicle
     case "detail": sheet = model.current?.log.first.map { .detail($0) }
     case "edit": sheet = model.current?.log.first.map { .edit($0) }

@@ -157,7 +157,7 @@ I follow the brief's order. Each milestone ends with tests, light and dark scree
 | 6. System features | Simulators do not receive sync pushes | Two devices on one iCloud account |
 | 7. Pro | StoreKit's local testing covers most cases | Final prices; which widgets and icons are Pro |
 | 8. Release | | App name, policy and support URLs, reviewed translations |
-| 9. 3D garage | Grey placeholder until models arrive | USDZ files that meet the asset contract |
+| 9. 3D garage | **Moved forward on 24 December 2026.** Models are built in Swift instead of a grey placeholder. Step 1, the hatchback, is ready for review: see [the report](docs/reports/milestone-9-step-1.md). Then the other six body types, then finishes, wheel styles and dust | A review of the look |
 
 ## 8. Main risks
 
