@@ -69,13 +69,7 @@ public struct MileageReport: Sendable {
       kilometers: valid.reduce(0) { $0 + $1.kilometers }, quantity: valid.reduce(0) { $0 + $1.quantity },
       dimension: first.dimension)
 
-    var (best, worst) = (first, first)
-    for segment in valid.dropFirst() {
-      guard let economy = segment.economy, let top = best.economy, let bottom = worst.economy else { continue }
-      if economy.isBetter(than: top) { best = segment }
-      if bottom.isBetter(than: economy) { worst = segment }
-    }
-    (self.best, self.worst) = (best, worst)
+    (best, worst) = (valid.best, valid.worst)
     fuelCost = Self.fuelCost(of: valid, in: vehicle.currency)
   }
 
@@ -94,6 +88,21 @@ public struct MileageReport: Sendable {
       }
     }
     return DistanceCost(total: paid[currency], kilometers: kilometers, excluded: foreign.all)
+  }
+}
+
+extension [MileageSegment] {
+  /// Tanks without a figure do not count. On a tie the earlier one wins.
+  var best: MileageSegment? { pick { $0.isBetter(than: $1) } }
+  var worst: MileageSegment? { pick { $1.isBetter(than: $0) } }
+
+  private func pick(_ wins: (Economy, Economy) -> Bool) -> MileageSegment? {
+    var winner: (segment: MileageSegment, economy: Economy)?
+    for segment in self {
+      guard let economy = segment.economy else { continue }
+      if winner.map({ wins(economy, $0.economy) }) ?? true { winner = (segment, economy) }
+    }
+    return winner?.segment
   }
 }
 

@@ -45,6 +45,12 @@ public struct RecurrenceRule: Hashable, Codable, Sendable {
     return dates
   }
 
+  /// One period earlier, even when that is before the start.
+  func dueDate(before date: CalendarDate) -> CalendarDate {
+    guard let months = frequency.months else { return date.adding(days: -7) }
+    return .clamped(monthIndex: date.monthIndex - months, day: anchorDay)
+  }
+
   /// Names the period a due date belongs to. Moving the anchor day within a month keeps the name.
   public func period(of dueDate: CalendarDate) -> String {
     frequency == .weekly ? dueDate.description : String(dueDate.description.prefix(7))

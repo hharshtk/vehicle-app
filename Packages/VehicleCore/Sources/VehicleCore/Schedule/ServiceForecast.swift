@@ -19,6 +19,8 @@ public struct ServiceForecast: Hashable, Sendable {
   /// The date is a prediction and must be labelled "estimated".
   public let isEstimated: Bool
   public let isOverdue: Bool
+  /// How much of the interval is used up, by time or distance, whichever is further. 1 means due.
+  public let progress: Double
 }
 
 extension VehicleAnalysis {
@@ -77,7 +79,17 @@ extension VehicleAnalysis {
       remainingKilometers: dueKilometers.map { $0 - estimated }, dueDate: dueDate,
       trigger: dueDate == nil ? nil : (distanceIsFirst ? .distance : .date),
       isEstimated: distanceIsFirst && !passedDistance,
-      isOverdue: passedDistance || (dueDate.map { $0 < today } ?? false))
+      isOverdue: passedDistance || (dueDate.map { $0 < today } ?? false),
+      progress: max(
+        dueByTime.map { Self.share(today.days(since: last.on), of: $0.days(since: last.on)) } ?? 0,
+        dueKilometers.map { Self.share(estimated - last.kilometers, of: $0 - last.kilometers) } ?? 0))
+  }
+
+  private static func share(_ part: Int, of whole: Int) -> Double { share(Decimal(part), of: Decimal(whole)) }
+
+  private static func share(_ part: Decimal, of whole: Decimal) -> Double {
+    guard whole > 0 else { return 1 }
+    return max(0, NSDecimalNumber(decimal: part / whole).doubleValue)
   }
 
   /// The newest service that completed this plan, or the starting point the owner gave.

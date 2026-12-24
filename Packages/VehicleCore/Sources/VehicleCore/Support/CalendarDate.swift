@@ -57,6 +57,13 @@ public struct CalendarDate: Hashable, Comparable, Sendable, CustomStringConverti
     Self.clamped(monthIndex: monthIndex + months, day: day)
   }
 
+  public var startOfMonth: CalendarDate { CalendarDate(uncheckedYear: year, month: month, day: 1) }
+
+  /// The whole month this day is in. It ends when the next one starts.
+  public func month(in timeZone: TimeZone) -> DateInterval {
+    DateInterval(start: startOfMonth.start(in: timeZone), end: startOfMonth.adding(months: 1).start(in: timeZone))
+  }
+
   /// Months since year 0, used to step through months without losing the anchor day.
   var monthIndex: Int { year * 12 + month - 1 }
 

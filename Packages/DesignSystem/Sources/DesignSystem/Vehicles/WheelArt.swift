@@ -1,0 +1,86 @@
+import SwiftUI
+
+/// One wheel, drawn once and then only rotated.
+struct WheelArt: View {
+  let style: VehicleBlueprint.Wheel.Style
+
+  var body: some View {
+    Canvas { context, size in
+      let radius = size.width / 2
+      context.translateBy(x: radius, y: radius)
+      context.scaleBy(x: radius / 100, y: radius / 100)
+      draw(in: context)
+    }
+  }
+
+  private func draw(in context: GraphicsContext) {
+    let tyre = Color(RGB(0x16181C))
+    let tread = Color(RGB(0x2B2F36))
+    let rim = Color(RGB(0xCDD3DA))
+    let rimShade = Color(RGB(0x9AA3AE))
+    let gap = Color(RGB(0x30353D))
+
+    func circle(_ radius: CGFloat, _ color: Color) { context.fill(.circle(0, 0, radius), with: .color(color)) }
+    func ring(_ radius: CGFloat, _ width: CGFloat, _ color: Color) {
+      context.stroke(.circle(0, 0, radius), with: .color(color), lineWidth: width)
+    }
+    func spokes(_ count: Int, _ path: Path, _ color: Color, offset: Double = 0) {
+      for index in 0..<count {
+        var turned = context
+        turned.rotate(by: .degrees(Double(index) * 360 / Double(count) + offset))
+        turned.fill(path, with: .color(color))
+      }
+    }
+
+    switch style {
+    case .alloy:
+      circle(100, tyre)
+      ring(90, 4, tread)
+      circle(70, rimShade)
+      circle(64, gap)
+      spokes(5, Path(svg: "M -13 -10 L -17 -66 L -5 -66 L 0 -20 L 5 -66 L 17 -66 L 13 -10 Z"), rim)
+      ring(67, 6, rim)
+      circle(16, rim)
+      circle(8, rimShade)
+    case .rugged:
+      circle(100, tyre)
+      spokes(24, Path(svg: "M -5 -100 L 5 -100 L 4 -90 L -4 -90 Z"), tread)
+      ring(82, 4, tread)
+      circle(64, rimShade)
+      circle(58, gap)
+      spokes(6, Path(svg: "M -10 -12 L -15 -60 L 15 -60 L 10 -12 Z"), rim)
+      ring(61, 6, rim)
+      circle(20, rimShade)
+      circle(12, gap)
+    case .van:
+      circle(100, tyre)
+      ring(90, 4, tread)
+      circle(66, rim)
+      spokes(8, Path(svg: "M -6 -34 C -6 -44 6 -44 6 -34 C 6 -28 -6 -28 -6 -34 Z"), gap)
+      ring(54, 3, rimShade)
+      circle(18, rimShade)
+      circle(10, gap)
+    case .spoked:
+      circle(100, tyre)
+      circle(84, gap.opacity(0))
+      ring(78, 7, rimShade)
+      context.fill(
+        Path { path in
+          path.addPath(.circle(0, 0, 74))
+        }, with: .color(Color(RGB(0x3A4048))))
+      spokes(5, Path(svg: "M -12 -14 L -7 -76 L 7 -76 L 12 -14 Z"), rim)
+      ring(76, 6, rim)
+      ring(40, 7, rimShade)
+      circle(18, rim)
+      circle(9, gap)
+    case .scooter:
+      circle(100, tyre)
+      ring(88, 4, tread)
+      circle(62, gap)
+      spokes(5, Path(svg: "M -11 -10 L -15 -60 L 15 -60 L 11 -10 Z"), rim)
+      ring(60, 7, rim)
+      circle(20, rimShade)
+      circle(10, gap)
+    }
+  }
+}

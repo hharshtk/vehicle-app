@@ -118,6 +118,11 @@ public struct OdometerTimeline: Sendable {
     return end - start
   }
 
+  /// The last reading before a moment, to compare a new one with.
+  public func reading(before moment: Moment, ignoring recordID: UUID? = nil) -> Point? {
+    points.last { $0.moment.date < moment.date && $0.recordID != recordID }
+  }
+
   /// Turns a dashboard reading on a given day into distance covered.
   func kilometers(for reading: Distance, on date: CalendarDate) -> Decimal {
     reading.kilometers + (points.last { $0.moment.localDate <= date }?.offset ?? 0)

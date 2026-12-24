@@ -44,6 +44,23 @@ public struct VehicleAnalysis: Sendable {
     openingFills = Set(entries.filter { seen.insert($0.source).inserted }.map(\.id))
   }
 
+  /// The newest odometer reading.
+  public var odometer: Distance? { timeline.points.last?.reading }
+
+  /// The newest fill or charge of this kind, to start the next one from.
+  public func lastEntry(of source: EnergySource) -> EnergyEntry? { entries.last { $0.source == source } }
+
+  public func kilometers(in period: DateInterval?) -> Decimal {
+    if let period { return timeline.kilometers(in: period) ?? 0 }
+    guard let first = timeline.points.first, let last = timeline.points.last else { return 0 }
+    return last.kilometers - first.kilometers
+  }
+
+  /// Everything spent, the first fill included.
+  public func spend(in period: DateInterval? = nil) -> CurrencyTotals {
+    CurrencyTotals(history.logItems.filter { period?.includes($0.moment) ?? true }.compactMap(\.amount))
+  }
+
   /// All spending ÷ distance, for a period or for the whole history.
   ///
   /// The first fill of each fuel is left out: it replaces fuel burnt before tracking began.
@@ -57,17 +74,12 @@ public struct VehicleAnalysis: Sendable {
   }
 
   private func cost(in period: DateInterval?, includingExpenses: Bool) -> DistanceCost? {
-    guard let first = timeline.points.first, let last = timeline.points.last else { return nil }
-    let kilometers = period.map { timeline.kilometers(in: $0) } ?? (last.kilometers - first.kilometers)
-    func isInPeriod(_ moment: Moment) -> Bool {
-      guard let period else { return true }
-      return moment.date >= period.start && moment.date < period.end
-    }
+    func isInPeriod(_ moment: Moment) -> Bool { period?.includes(moment) ?? true }
     var totals = CurrencyTotals()
     for entry in entries where !openingFills.contains(entry.id) && isInPeriod(entry.moment) { totals.add(entry.total) }
     if includingExpenses {
       for expense in history.expenses where !expense.isDeleted && isInPeriod(expense.moment) { totals.add(expense.amount) }
     }
-    return DistanceCost(totals, in: history.vehicle.currency, kilometers: kilometers)
+    return DistanceCost(totals, in: history.vehicle.currency, kilometers: kilometers(in: period))
   }
 }
