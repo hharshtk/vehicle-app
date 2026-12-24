@@ -16,7 +16,7 @@ final class StageTests: XCTestCase {
 
   private var stage: XCUIElement { app.buttons["Stage"].firstMatch }
   private var view: String { stage.value as? String ?? "" }
-  private let start = "Seen from the front right"
+  private let start = "Seen from the front left"
 
   private func keepScreenshot(_ name: String) {
     // The app's own screenshot is cut off in landscape.
@@ -47,11 +47,12 @@ final class StageTests: XCTestCase {
     let place = stage.frame
     let odometer = app.buttons["Update odometer"].firstMatch
     XCTAssertTrue(odometer.isHittable)
-    XCTAssertGreaterThan(place.midX, app.frame.midX, "It stands on the right")
+    XCTAssertEqual(place.midX, app.frame.maxX, accuracy: app.frame.width * 0.05, "It stands at the right edge")
+    XCTAssertGreaterThan(place.maxX, app.frame.maxX * 1.3, "Part of it is beyond the screen")
     keepScreenshot("overview")
     bringForward()
     XCTAssertEqual(stage.frame.midX, app.frame.midX, accuracy: 2)
-    XCTAssertGreaterThan(stage.frame.width, place.width * 1.4)
+    XCTAssertEqual(stage.frame.width, app.frame.width, accuracy: 2, "All of it is on screen")
     XCTAssertFalse(odometer.exists && odometer.isHittable, "The figures make room")
     XCTAssertTrue(app.tabBars.firstMatch.isHittable)
     keepScreenshot("forward")
@@ -107,7 +108,8 @@ final class StageTests: XCTestCase {
   }
 
   func testTheVehicleTurnsBesideTheFigures() throws {
-    drag(from: CGVector(dx: 0.8, dy: 0.6), to: CGVector(dx: 0.2, dy: 0.6))
+    // Only the first half of the stage is on screen.
+    drag(from: CGVector(dx: 0.45, dy: 0.6), to: CGVector(dx: 0.1, dy: 0.6))
     waitForView({ $0 != self.start }, "A drag turns the vehicle")
     XCTAssertFalse(back.exists, "A drag is not a tap")
     keepScreenshot("turned in the overview")
@@ -163,7 +165,7 @@ final class StageTests: XCTestCase {
     keepScreenshot("plate on the vehicle")
 
     // The plate itself opens the same sheet.
-    stage.coordinate(withNormalizedOffset: CGVector(dx: 0.79, dy: 0.68)).tap()
+    stage.coordinate(withNormalizedOffset: CGVector(dx: 0.21, dy: 0.68)).tap()
     XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the plate edits it")
     XCTAssertEqual(field.value as? String, "KA 01 AB 1234")
   }

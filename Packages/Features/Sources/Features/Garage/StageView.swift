@@ -3,16 +3,20 @@ import Garage3D
 import SwiftUI
 import VehicleCore
 
-/// Where the vehicle stands in the garage: small beside the figures, or large with the page to itself.
+/// Where the vehicle stands in the garage: beside the figures and partly beyond the screen, or whole with the page to itself.
 ///
-/// The stage always has its large size and is only scaled down, so the vehicle can move without being drawn again.
+/// The stage always has the same size and is only scaled, so the vehicle can move without being drawn again.
 struct StagePlacement {
   /// What the bars leave free.
   let page: CGSize
+  /// What the screen has beyond the page on the trailing side, such as beside a phone on its side.
+  let beyond: CGFloat
   /// With very large text the vehicle stands above the figures instead of beside them.
   let isStacked: Bool
   /// The drawing shows the vehicle from the side, so it fills more of its stage than the model does.
   let isDrawn: Bool
+  /// A car runs off the edge of the screen. Half a scooter is hard to make out, so two wheels stay whole.
+  let isTwoWheeler: Bool
 
   /// The height of the stage, which leaves room for the controls below it. Vehicle setup ends with this height.
   static func height(in page: CGFloat) -> CGFloat { max(page - 116, page * 0.7) }
@@ -28,16 +32,20 @@ struct StagePlacement {
   /// The room above the figures when stacked.
   var slot: CGFloat { half * 1.2 }
 
+  /// How much of its large size the vehicle has beside the figures: on an upright phone enough to make a car wider than
+  /// half the screen. Much above 1 the picture would turn soft.
   var scale: CGFloat {
     // The camera keeps the whole vehicle in view from every side, across this much of the stage.
     let reach = min(size.width, size.height * 1.9)
-    return min(1, half * (isStacked ? 1.5 : isDrawn ? 0.94 : 1.2) / max(reach, 1))
+    return min(1.25, half * (isTwoWheeler ? 1.43 : isDrawn ? 1.86 : 2.16) / max(reach, 1))
   }
 
   /// From the middle of the figures to the middle of the vehicle, which stands a little below the middle of its stage.
+  /// Sideways, a car's middle is just inside the edge of the screen, so a little more than half of the car shows.
   var offset: CGSize {
     let low = size.height * scale * 0.08
-    return isStacked ? CGSize(width: 0, height: (slot - size.height * scale) / 2 - low) : CGSize(width: half / 2, height: -low)
+    let across = isTwoWheeler ? (isStacked ? 0 : half / 2) : page.width / 2 + beyond - half * 0.04
+    return CGSize(width: across, height: isStacked ? (slot - size.height * scale) / 2 - low : -low)
   }
 }
 
@@ -46,7 +54,7 @@ struct StageView: View {
   @Environment(GarageModel.self) private var model
   @Environment(Router.self) private var router
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.layoutDirection) private var direction
+  @Environment(\.colorScheme) private var scheme
   let snapshot: VehicleSnapshot
   let placement: StagePlacement
   /// Large, in the middle.
@@ -66,20 +74,19 @@ struct StageView: View {
         // Wider than the stage, so the light has faded out before it ends.
         StageBackdrop(StageColors(paint: snapshot.paint), floor: size.height * 0.28, spread: 0.944)
           .frame(width: size.width * 1.8)
-          // Beside the figures it stays a hint.
-          .opacity(isForward || placement.isStacked ? 1 : 0.7)
+          // Beside the figures it stays a hint, and in the dark it only just lifts the vehicle off the page.
+          .opacity((isForward || placement.isStacked ? 1 : 0.7) * (scheme == .dark ? 0.5 : 1))
           .animation(Motion.count.animation(reduceMotion: reduceMotion), value: snapshot.paint)
       }
       .scaleEffect(isForward ? 1 : placement.scale, anchor: placement.isStacked ? .top : .center)
-      .offset(
-        x: isForward ? 0 : offset.width * (direction == .rightToLeft ? -1 : 1),
-        y: isForward ? 0 : offset.height)
+      // SwiftUI mirrors this by itself in a right-to-left layout.
+      .offset(x: isForward ? 0 : offset.width, y: isForward ? 0 : offset.height)
   }
 
   private var stage: some View {
     CarStageView(
       look: snapshot.look, headlights: model.lights.level, active: router.tab == .garage && router.sheet == nil,
-      hasBackdrop: false, touch: isForward ? .free : .glance,
+      hasBackdrop: false, touch: isForward ? .free : .glance, facesLeading: true,
       // A vehicle that was just added is already on stage.
       arrives: model.lights.level == 0, control: control, onTap: isForward ? nil : explore,
       onPlateTap: isForward ? { router.sheet = .plate(snapshot.id) } : nil

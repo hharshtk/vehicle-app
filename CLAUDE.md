@@ -41,7 +41,7 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 - `DesignSystem`, `Garage3D` (behind `VehicleStage`, with a 2D fallback), `Features` (one folder per screen). App and widget targets are thin shells.
 - 3D vehicles are built in Swift: one smooth `Solid` per body type, then windows, lamps and gaps are cut out of it. At most 60,000 triangles. A `Car_<bodytype>.usdz` in the app with the part names of the asset contract replaces a built model by itself.
 - `RealityView` cannot be paused, so `Studio` uses `RealityRenderer` and draws one picture per call. Keep it that way. RealityKit materials can only be made on the main thread.
-- In Garage the vehicle stands in the right half beside the figures. A tap brings it to the middle, where it can be turned and zoomed. `StageView` always has its large size and is only scaled down, so the move needs no new drawing: never animate the size of a `ModelStage`.
+- In Garage a car stands at the right edge beside the figures, front to the left and a little more than half of it on screen; a motorcycle or scooter stays whole in the right half. A tap brings the vehicle to the middle, where it can be turned and zoomed. `StageView` always has the same size and is only scaled, so the move needs no new drawing: never animate the size of a `ModelStage`.
 - The number plate shows the registration. It never leaves the app: not in notifications, widgets, logs or shared images.
 - Views never calculate mileage or cost. Use `@Observable` view models. Inject clock, locale and calendar.
 - No database work on the main thread. No Lottie, no SceneKit. Rive only if the owner supplies `.riv` files.

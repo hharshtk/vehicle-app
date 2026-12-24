@@ -3,7 +3,7 @@ import Foundation
 
 /// Everything that moves on stage, one step at a time. It says when nothing moves any more, so drawing can stop.
 struct StageMotion: Equatable, Sendable {
-  private(set) var orbit = Orbit.hero
+  private(set) var orbit: Orbit
   private(set) var paint: RGB
   private(set) var headlights = 0.0
   /// How far the vehicle still is from its place.
@@ -17,8 +17,9 @@ struct StageMotion: Equatable, Sendable {
   private var headlightsTo = 0.0
   private var arrival: Double?
 
-  init(paint: RGB) {
+  init(paint: RGB, orbit: Orbit = .hero) {
     self.paint = paint
+    self.orbit = orbit
     (paintFrom, paintTo) = (paint, paint)
   }
 

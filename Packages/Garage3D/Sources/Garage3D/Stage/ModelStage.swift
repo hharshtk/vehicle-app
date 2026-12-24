@@ -15,6 +15,7 @@ public struct ModelStage: VehicleStage {
   private var isRunning = true
   private var arrives = false
   private var touch = StageTouch.page
+  private var home = Orbit.hero
   private var onTap: (() -> Void)?
   private var onPlate: (() -> Void)?
 
@@ -31,6 +32,9 @@ public struct ModelStage: VehicleStage {
   public func arriving(_ arrives: Bool) -> Self { with { $0.arrives = arrives } }
 
   public func touch(_ touch: StageTouch) -> Self { with { $0.touch = touch } }
+
+  /// The view it starts with, and goes back to.
+  public func home(_ home: Orbit) -> Self { with { $0.home = home } }
 
   public func onTap(_ action: (() -> Void)?) -> Self { with { $0.onTap = action } }
 
@@ -62,7 +66,9 @@ public struct ModelStage: VehicleStage {
     let isStill: Bool
     let isLowPower: Bool
 
-    func makeUIView(context: Context) -> StageCanvas { StageCanvas(stage.look, control: stage.control, arrives: stage.arrives && !isStill) }
+    func makeUIView(context: Context) -> StageCanvas {
+      StageCanvas(stage.look, control: stage.control, arrives: stage.arrives && !isStill, home: stage.home)
+    }
 
     func updateUIView(_ canvas: StageCanvas, context: Context) {
       (canvas.onTap, canvas.onPlate, canvas.touch) = (stage.onTap, stage.onPlate, stage.touch)
@@ -90,6 +96,7 @@ final class StageCanvas: UIView {
   private let control: StageControl
   private var look: VehicleLook
   private var motion: StageMotion
+  private let home: Orbit
   private var arrives: Bool
   private var isRunning = false
   /// Nothing moves by itself. The view changes in single steps.
@@ -104,9 +111,9 @@ final class StageCanvas: UIView {
   /// How many pictures were drawn, for tests.
   private(set) var pictures = 0
 
-  init(_ look: VehicleLook, control: StageControl, arrives: Bool) {
-    (self.look, self.control, self.arrives) = (look, control, arrives)
-    motion = StageMotion(paint: look.paint)
+  init(_ look: VehicleLook, control: StageControl, arrives: Bool, home: Orbit = .hero) {
+    (self.look, self.control, self.arrives, self.home) = (look, control, arrives, home)
+    motion = StageMotion(paint: look.paint, orbit: home)
     super.init(frame: .zero)
     isOpaque = false
     metal.device = studio.device
@@ -234,7 +241,7 @@ final class StageCanvas: UIView {
   private func answer(_ request: StageControl.Request) {
     switch request {
     case .turn(let eighths): motion.step(eighths)
-    case .reset: motion.move(to: .hero)
+    case .reset: motion.move(to: home)
     }
     draw(1)
   }

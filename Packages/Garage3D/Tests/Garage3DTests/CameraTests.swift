@@ -52,6 +52,7 @@ import simd
     #expect(Orbit(yaw: -.pi / 2, pitch: 0.1, zoom: 1).side == .right)
     #expect(Orbit(yaw: 4 * .pi + 0.1, pitch: 0.1, zoom: 1).side == .front)
     #expect(Orbit.hero.side == .frontRight)
+    #expect(Orbit.hero.mirrored.side == .frontLeft)
   }
 
   @Test func platesAreTouchedOnlyWhereTheyShow() throws {

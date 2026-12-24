@@ -9,6 +9,7 @@ import VehicleCore
 struct CarStageView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.layoutDirection) private var direction
   @State private var isVisible = false
   /// The model usually takes less than a blink, so the drawing waits a moment before it steps in.
   @State private var isSlow = false
@@ -20,6 +21,8 @@ struct CarStageView: View {
   /// Garage draws the light behind the vehicle itself, because it moves with it.
   var hasBackdrop = true
   var touch = StageTouch.page
+  /// The garage's view, with the front towards the leading side. Vehicle setup ends with it too.
+  var facesLeading = false
   /// The vehicle rolls in when it first appears.
   var arrives = false
   /// For screens with buttons that turn the vehicle.
@@ -30,6 +33,8 @@ struct CarStageView: View {
   var body: some View {
     let control = control ?? ownControl
     let hasModel = ModelStage.canShow(look.type)
+    // The model and the drawing both face right by themselves.
+    let isTurned = facesLeading && direction == .leftToRight
     GeometryReader { proxy in
       let size = proxy.size
       ZStack {
@@ -43,11 +48,13 @@ struct CarStageView: View {
               .running(active && isVisible && scenePhase == .active)
               .arriving(arrives)
               .touch(touch)
+              .home(isTurned ? Orbit.hero.mirrored : .hero)
               .onTap(onTap)
               .onPlateTap(onPlateTap)
           }
           if !hasModel || (isSlow && !control.isReady) {
             DrawnStage(look, headlights: headlights, control: control)
+              .scaleEffect(x: isTurned ? -1 : 1)
               .contentShape(.rect)
               .onTapGesture { onTap?() }
               .transition(.opacity)

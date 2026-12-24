@@ -37,7 +37,7 @@ struct VehicleSetupView: View {
     NavigationStack {
       GeometryReader { proxy in
         VStack(spacing: 0) {
-          CarStageView(look: draft.look, headlights: model.lights.level)
+          CarStageView(look: draft.look, headlights: model.lights.level, facesLeading: true)
             .id(draft.bodyType)
             .transition(.opacity)
             .animation(Motion.move.animation(reduceMotion: reduceMotion), value: draft.bodyType)

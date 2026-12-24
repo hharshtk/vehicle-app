@@ -14,6 +14,8 @@ public struct Orbit: Equatable, Sendable {
   public static let zoomRange: ClosedRange<Float> = 1...2.4
   /// Three quarters from the front, slightly above the bumper.
   public static let hero = Orbit(yaw: -0.62, pitch: 0.16, zoom: 1)
+  /// The same view from the other side. `hero` has the front pointing right, so its mirror has it pointing left.
+  public var mirrored: Orbit { Orbit(yaw: -yaw, pitch: pitch, zoom: zoom) }
 
   public init(yaw: Float, pitch: Float, zoom: Float) {
     self.yaw = yaw.isFinite ? yaw : 0

@@ -56,7 +56,9 @@ private struct GarageContent: View {
 
   var body: some View {
     GeometryReader { proxy in
-      let placement = StagePlacement(page: proxy.size, isStacked: typeSize.isAccessibilitySize, isDrawn: !ModelStage.canShow(snapshot.vehicle.bodyType))
+      let placement = StagePlacement(
+        page: proxy.size, beyond: proxy.safeAreaInsets.trailing, isStacked: typeSize.isAccessibilitySize,
+        isDrawn: !ModelStage.canShow(snapshot.vehicle.bodyType), isTwoWheeler: snapshot.vehicle.bodyType.isTwoWheeler)
       ScrollView {
         VStack(spacing: Spacing.xl) {
           figures(placement)
