@@ -268,6 +268,7 @@ struct SpendingChart: View {
 struct SpendChart: View {
   @Environment(GarageModel.self) private var model
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @ScaledMetric(relativeTo: .subheadline) private var iconWidth = 26.0
   @State private var showsAll = false
   let slices: [StatsReport.Slice]
   let excluded: [Money]
@@ -280,12 +281,12 @@ struct SpendChart: View {
       ForEach(shown) { slice in
         let style = model.style(slice.kind)
         VStack(alignment: .leading, spacing: Spacing.xs) {
-          HStack(alignment: .firstTextBaseline) {
+          AdaptiveRow(spacing: Spacing.xs, alignment: .firstTextBaseline) {
             Label { Text(style.name) } icon: { Image(systemName: style.symbol).foregroundStyle(Palette.textSecondary.color) }
-              .labelReservedIconWidth(26)
+              .labelReservedIconWidth(iconWidth)
               .font(.subheadline)
-            Spacer(minLength: Spacing.xs)
-            Text(model.format.money(slice.amount)).font(.subheadline.weight(.semibold)).monospacedDigit()
+            Spacer(minLength: 0)
+            Text(model.format.money(slice.amount)).font(.subheadline.weight(.semibold)).monospacedDigit().layoutPriority(1)
           }
           Capsule()
             .fill(slice.id == slices.first?.id ? Palette.data.color : Palette.quietData.color)

@@ -44,6 +44,8 @@ struct DueText {
             remaining <= 0
               ? String(localized: "\(unit.symbol) over", comment: "After a number: 320 km over the service distance")
               : String(localized: "\(unit.symbol) left", comment: "After a number: 320 km left until the service"))
+          // An estimated date says nothing more once the distance has passed.
+          if remaining <= 0 { detail = [] }
         } else {
           detail.append(String(localized: "about \(format.distance(remaining, in: unit)) left"))
         }

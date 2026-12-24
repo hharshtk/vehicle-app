@@ -150,16 +150,16 @@ struct DueRow: View {
     let isLarge = size.isAccessibilitySize
     let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xs)) : AnyLayout(HStackLayout(spacing: Spacing.s))
     let vehicle = showsVehicle && model.vehicles.count > 1 ? model.vehicle(item.vehicleID)?.vehicle.name : nil
+    let detail = [text.detail, vehicle ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     layout {
       Button(action: open) {
         layout {
           countdown(text.left).frame(width: isLarge ? nil : countdownWidth, alignment: .leading)
           VStack(alignment: .leading, spacing: 2) {
             Text(text.title).font(.body.weight(.medium)).lineLimit(2)
-            Text([text.detail, vehicle ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-              .font(.footnote)
-              .foregroundStyle(Palette.textSecondary.color)
-              .lineLimit(isLarge ? nil : 2)
+            if !detail.isEmpty {
+              Text(detail).font(.footnote).foregroundStyle(Palette.textSecondary.color).lineLimit(isLarge ? nil : 3)
+            }
           }
           if !isLarge { Spacer(minLength: 0) }
         }
