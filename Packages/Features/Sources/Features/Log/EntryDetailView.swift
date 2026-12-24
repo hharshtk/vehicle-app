@@ -15,12 +15,10 @@ struct EntryDetailView: View {
     let style = model.style(item)
     NavigationStack {
       ScrollView {
-        VStack(spacing: Spacing.m) {
-          VStack(spacing: Spacing.xs) {
+        VStack(spacing: Spacing.l) {
+          VStack(spacing: Spacing.xxs) {
             CategoryBadge(style)
-            if let amount = item.amount {
-              Text(model.format.money(amount)).font(.heroNumber)
-            }
+            Text(hero).heroFigure().lineLimit(1).minimumScaleFactor(0.4)
             Text(model.format.dayAndTime(item.moment)).font(.subheadline).foregroundStyle(Palette.secondaryText.color)
           }
           .frame(maxWidth: .infinity)
@@ -35,7 +33,8 @@ struct EntryDetailView: View {
           }
           ForEach(model.attachments(of: item.id)) { AttachmentView(attachment: $0) }
         }
-        .padding(Spacing.m)
+        .padding(.horizontal, Spacing.margin)
+        .padding(.vertical, Spacing.xs)
       }
       .background(Palette.background.color)
       .navigationTitle(model.title(item))
@@ -54,6 +53,16 @@ struct EntryDetailView: View {
       }
     }
     .presentationDetents([.medium, .large])
+  }
+
+  /// What was paid, or what the odometer said.
+  private var hero: String {
+    if let amount = item.amount { return model.format.money(amount) }
+    guard case .reading(let reading) = item else { return "" }
+    return switch reading.kind {
+    case .manual(let distance): model.format.distance(distance)
+    case .replacement(_, let start): model.format.distance(start)
+    }
   }
 
   struct Fact {
@@ -98,7 +107,7 @@ struct EntryDetailView: View {
       ]
     case .reading(let reading):
       switch reading.kind {
-      case .manual(let distance): facts.append(Fact(String(localized: "Reading"), format.distance(distance)))
+      case .manual: break  // It is the big number above.
       case .replacement(let old, let new):
         facts += [
           Fact(String(localized: "Old odometer ended at"), format.distance(old)),

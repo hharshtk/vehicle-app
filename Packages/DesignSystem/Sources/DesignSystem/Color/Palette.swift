@@ -49,6 +49,8 @@ public enum Palette {
   public static let textPrimary = ThemeColor(0x121416, 0xF5F6F7)
   public static let textSecondary = ThemeColor(0x565C63, 0xA3A8AE)
   public static let data = ThemeColor(0x0B68B8, 0x8CCBFF)
+  /// Everything in a chart next to the one item in `data`. At least 3:1 on the canvas.
+  public static let quietData = ThemeColor(0x888D92, 0x5E6165)
   public static let good = ThemeColor(0x137A48, 0x5FD39A)
   public static let warning = ThemeColor(0x8A5300, 0xFFB84D)
   public static let critical = ThemeColor(0xC22F22, 0xFF6B5E)

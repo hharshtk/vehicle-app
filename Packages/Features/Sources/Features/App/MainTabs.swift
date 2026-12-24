@@ -4,6 +4,7 @@ import SwiftUI
 struct MainTabs: View {
   @Environment(GarageModel.self) private var model
   @State private var router = Router()
+  @Namespace private var zoom
 
   var body: some View {
     TabView(selection: Binding { router.tab } set: { router.select($0) }) {
@@ -19,6 +20,7 @@ struct MainTabs: View {
     .sheet(item: $router.sheet) { sheet in
       SheetContent(sheet: sheet)
         .environment(router)
+        .environment(\.zoomNamespace, zoom)
         .tint(Palette.textPrimary.color)
         #if DEBUG
           .modifier(DebugScroll())
@@ -26,6 +28,7 @@ struct MainTabs: View {
     }
     .haptic(model.haptic)
     .environment(router)
+    .environment(\.zoomNamespace, zoom)
     .onChange(of: model.opened == nil, initial: true) { openDestination() }
     #if DEBUG
       .onAppear { router.openFromLaunchArguments(model) }
@@ -55,7 +58,8 @@ private struct SheetContent: View {
     case .add(let kind): AddSheet(kind: kind)
     case .edit(let item): EditSheet(item: item)
     case .upkeep(let form): UpkeepFormView(form: form)
-    case .detail(let item): EntryDetailView(item: item) { router.sheet = .edit(item) }
+    case .detail(let item):
+      EntryDetailView(item: item) { router.sheet = .edit(item) }.zooms(from: ZoomID(tab: router.tab, item: item.id.uuidString))
     case .newVehicle: VehicleSetupView(isFirst: false)
     case .vehicle(let id): VehicleDetailView(vehicleID: id)
     case .settings: SettingsView()

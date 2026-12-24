@@ -36,7 +36,6 @@ public struct RootView: View {
         }
       }
     }
-    .toggleStyle(SwitchStyle())
     .foregroundStyle(Palette.text.color)
     .tint(Palette.textPrimary.color)
     .environment(model)
@@ -81,7 +80,7 @@ private struct OpenFailedView: View {
     ContentUnavailableView {
       Label("Your garage did not open", systemImage: "exclamationmark.triangle.fill")
     } description: {
-      Text("Your data is still on this iPhone. Check that there is free storage, then try again.")
+      Text("Your data is still on this iPhone. Check that there is free storage, then try again.").foregroundStyle(Palette.textSecondary.color)
     } actions: {
       Button("Try again") { Task { await model.start() } }.buttonStyle(.primary).fixedSize()
     }

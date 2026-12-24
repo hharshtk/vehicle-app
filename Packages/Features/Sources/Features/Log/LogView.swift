@@ -27,6 +27,7 @@ struct LogView: View {
       }
       .background(Palette.background.color)
       .navigationTitle("Log")
+      .toolbarTitleDisplayMode(.inlineLarge)
       .searchable(text: $filter.search, prompt: "Station, shop or note")
       .toolbar { if model.vehicles.count > 1 { vehicleFilter } }
     }
@@ -44,7 +45,7 @@ struct LogView: View {
     ContentUnavailableView {
       Label("Your log starts here", systemImage: "list.bullet.rectangle.portrait")
     } description: {
-      Text("Fill-ups, services and other costs appear here, month by month.")
+      Text("Fill-ups, services and other costs appear here, month by month.").foregroundStyle(Palette.textSecondary.color)
     } actions: {
       Button("Add first entry") { router.sheet = .add(.fuel) }.buttonStyle(.primary).fixedSize()
     }
@@ -60,9 +61,12 @@ struct LogView: View {
         }
       }
     }
-    .listSectionSpacing(.compact)
+    .listStyle(.plain)
     .garageForm()
-    .safeAreaBar(edge: .top) { KindFilter(kinds: usedKinds, selection: $filter.kinds).padding(.vertical, Spacing.xs) }
+    .safeAreaBar(edge: .top) {
+      // With one kind of entry, every filter would show the same list.
+      if usedKinds.count > 1 { KindFilter(kinds: usedKinds, selection: $filter.kinds).padding(.vertical, Spacing.xs) }
+    }
     .overlay {
       if months.isEmpty {
         if filter.search.isEmpty {
@@ -75,17 +79,19 @@ struct LogView: View {
   }
 
   private func header(_ month: LogMonth) -> some View {
-    HStack(alignment: .firstTextBaseline) {
-      Text(model.format.month(month.start)).font(.headline).foregroundStyle(Palette.text.color)
-      Spacer()
+    AdaptiveRow(spacing: Spacing.xxs, alignment: .firstTextBaseline) {
+      Text(model.format.month(month.start)).font(.title3.weight(.semibold)).foregroundStyle(Palette.textPrimary.color)
+      Spacer(minLength: 0)
       if !month.totals.all.isEmpty {
         Text(model.format.money(month.totals, main: model.current?.vehicle.currency ?? "USD"))
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(Palette.secondaryText.color)
+          .font(.body.weight(.medium))
+          .foregroundStyle(Palette.textSecondary.color)
           .monospacedDigit()
       }
     }
     .textCase(nil)
+    .padding(.vertical, Spacing.xxs)
+    .listRowInsets(.horizontal, Spacing.margin)
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isHeader)
   }
@@ -95,10 +101,11 @@ struct LogView: View {
       LogRow(item: item, showsVehicle: model.vehicles.count > 1 && filter.vehicleIDs.count != 1)
     }
     .buttonStyle(.plain)
-    .listRowBackground(Palette.card.color)
+    .zoomSource(ZoomID(tab: .log, item: item.id.uuidString))
+    .plainRow()
     .swipeActions(edge: .trailing) {
-      Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.delete(item) } }
-      Button("Edit", systemImage: "pencil") { router.sheet = .edit(item) }.tint(Palette.service.color)
+      Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.delete(item) } }.tint(Palette.critical.color)
+      Button("Edit", systemImage: "pencil") { router.sheet = .edit(item) }.tint(Palette.textSecondary.color)
     }
   }
 
@@ -141,7 +148,7 @@ private struct KindFilter: View {
           .buttonStyle(.chip(isSelected: selection == [kind]))
         }
       }
-      .padding(.horizontal, Spacing.m)
+      .padding(.horizontal, Spacing.margin)
     }
     .scrollIndicators(.hidden)
     .haptic(.selection, trigger: selection)

@@ -71,7 +71,7 @@ private struct ExpenseForm: View {
             TextField(draft.isService ? "Workshop" : "Paid to", text: $draft.vendor, prompt: Text("Optional")).textInputAutocapitalization(.words)
           }
           Hairline()
-          DatePicker("Date", selection: $draft.date, in: ...model.context.now())
+          MomentRow(date: $draft.date, latest: model.context.now())
         }
       }
       DisclosureGroup(isExpanded: $showsMore) {

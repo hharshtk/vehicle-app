@@ -85,6 +85,7 @@ private struct GarageContent: View {
           LogRow(item: item).padding(.vertical, Spacing.xxs)
         }
         .buttonStyle(.plain)
+        .zoomSource(ZoomID(tab: .garage, item: item.id.uuidString))
       }
     }
   }
@@ -97,7 +98,7 @@ private struct NoVehicleInUse: View {
     ContentUnavailableView {
       Label("Every vehicle is archived", systemImage: "archivebox")
     } description: {
-      Text("Add a vehicle, or bring one back from Settings.")
+      Text("Add a vehicle, or bring one back from Settings.").foregroundStyle(Palette.textSecondary.color)
     } actions: {
       Button("Add vehicle") { router.sheet = .newVehicle }.buttonStyle(.primary).fixedSize()
     }
@@ -109,14 +110,16 @@ private struct OdometerRow: View {
   @Environment(GarageModel.self) private var model
   @Environment(Router.self) private var router
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.dynamicTypeSize) private var typeSize
   let snapshot: VehicleSnapshot
 
   var body: some View {
+    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Spacing.xxs)) : AnyLayout(HStackLayout(spacing: Spacing.xs))
     let unit = snapshot.vehicle.distanceUnit
     let reading = snapshot.analysis.odometer ?? snapshot.vehicle.startingOdometer
     let value = model.format.number(reading.value(in: unit).rounded(0, .down)) + "\u{00A0}" + unit.symbol
     Button { router.sheet = .add(.odometer) } label: {
-      HStack(spacing: Spacing.xs) {
+      layout {
         Text("Odometer")
         Text(value)
           .foregroundStyle(Palette.textPrimary.color)

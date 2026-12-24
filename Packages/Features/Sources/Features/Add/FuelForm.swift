@@ -64,7 +64,7 @@ struct FuelForm: View {
     DisclosureGroup(isExpanded: $showsMore) {
       Card {
         VStack(alignment: .leading, spacing: Spacing.s) {
-          DatePicker("Date", selection: $draft.date, in: ...model.context.now())
+          MomentRow(date: $draft.date, latest: model.context.now())
           Hairline()
           LabeledField(draft.isElectric ? "Charging station" : "Station") {
             TextField("Station", text: $draft.station, prompt: Text("Optional")).focused($focus, equals: .station)

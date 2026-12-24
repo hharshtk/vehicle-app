@@ -181,6 +181,7 @@ struct EntryPage<Content: View, Extra: View>: View {
         .frame(maxWidth: .infinity)
     }
     .scrollDismissesKeyboard(.interactively)
+    .toggleStyle(SwitchStyle())
     .bottomBar {
       HStack(spacing: Spacing.xs) {
         extraButton
@@ -273,7 +274,7 @@ private struct OdometerEntry: View {
           await model.save(records(input), notice: String(localized: "Odometer updated"), haptic: .success, closing: dismiss)
         } content: {
           OdometerInputView(input: input, isHero: true, focusesFirst: item == nil)
-          Card { DatePicker("Date", selection: $date, in: ...model.context.now()) }
+          Card { MomentRow(date: $date, latest: model.context.now()) }
         }
         .onChange(of: date) { input.moment = Moment(date: date, timeZoneID: input.moment.timeZoneID) }
       }

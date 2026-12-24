@@ -14,18 +14,13 @@ struct SettingsView: View {
       GarageForm {
         if let current = model.current {
           Section {
-            Button { detailVehicle = current.vehicle } label: {
-              LabeledContent("Vehicle details", value: current.vehicle.name)
-            }
+            SheetRow(title: Text("Vehicle details"), value: current.vehicle.name) { detailVehicle = current.vehicle }
           }
         }
         reminders(preferences)
         Section("Units and currency") {
           ForEach(model.vehicles) { snapshot in
-            Button { unitsVehicle = snapshot.vehicle } label: {
-              LabeledContent(snapshot.vehicle.name) { Text(unitLine(snapshot.vehicle)) }
-            }
-            .foregroundStyle(Palette.text.color)
+            SheetRow(title: Text(snapshot.vehicle.name), value: unitLine(snapshot.vehicle)) { unitsVehicle = snapshot.vehicle }
           }
         }
         Section {
@@ -36,7 +31,7 @@ struct SettingsView: View {
         } header: {
           Text("Privacy")
         } footer: {
-          Text("Face ID or your passcode opens document numbers and photos. Everything you add stays on this iPhone: no account, no ads, no tracking.")
+          Text("Face ID or your passcode opens document numbers and photos. Everything you add stays on this iPhone: no account, no ads, no tracking.").foregroundStyle(Palette.textSecondary.color)
         }
         if !model.garage.archived.isEmpty {
           Section("Archived") {
@@ -50,6 +45,7 @@ struct SettingsView: View {
           DebugSection()
         #endif
       }
+      .contentMargins(.top, Spacing.xs, for: .scrollContent)
       .navigationTitle("Settings")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { CloseButton() }
@@ -83,7 +79,7 @@ struct SettingsView: View {
     } header: {
       Text("Reminders")
     } footer: {
-      Text("At 9:00 on the day: documents 30, 7 and 1 days before they end, services 14 and 3 days before, payments when they are due.")
+      Text("At 9:00 on the day: documents 30, 7 and 1 days before they end, services 14 and 3 days before, payments when they are due.").foregroundStyle(Palette.textSecondary.color)
     }
     .onChange(of: preferences.reminders) { model.updateReminders() }
   }
@@ -91,6 +87,24 @@ struct SettingsView: View {
   /// Turning the lock off needs the same proof as opening a document.
   private func lock(_ isOn: Bool) {
     Task { if await DocumentLock.open() { model.preferences.lockDocuments = isOn } }
+  }
+}
+
+/// A row that opens a sheet, with the same arrow as a row that opens a page.
+private struct SheetRow: View {
+  let title: Text
+  let value: String
+  let open: () -> Void
+
+  var body: some View {
+    Button(action: open) {
+      HStack(spacing: Spacing.xs) {
+        LabeledContent { Text(value).foregroundStyle(Palette.textSecondary.color) } label: { title }.frame(maxWidth: .infinity, alignment: .leading)
+        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Palette.textSecondary.color).accessibilityHidden(true)
+      }
+      .contentShape(.rect)
+    }
+    .foregroundStyle(Palette.textPrimary.color)
   }
 }
 
@@ -105,7 +119,7 @@ private struct VehicleUnitsSheet: View {
     NavigationStack {
       if let draft {
         GarageForm {
-          Section { UnitRows(draft: draft) } footer: { Text("Entries keep the units they were typed in.") }
+          Section { UnitRows(draft: draft) } footer: { Text("Entries keep the units they were typed in.").foregroundStyle(Palette.textSecondary.color) }
         }
         .navigationTitle(vehicle.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -135,12 +149,12 @@ private struct ArchivedVehicleView: View {
   var body: some View {
     if let snapshot = model.vehicle(vehicleID) {
       ScrollView {
-        VStack(spacing: Spacing.m) {
+        VStack(spacing: Spacing.l) {
           VehicleOnStage(snapshot: snapshot).frame(maxWidth: 320)
           Text("Its \(snapshot.log.count) entries are safe.").foregroundStyle(Palette.secondaryText.color)
           Button("Bring back to the garage") { Task { await model.setArchived(snapshot.vehicle, false, closing: dismiss) } }.buttonStyle(.primary)
         }
-        .padding(Spacing.m)
+        .padding(Spacing.margin)
       }
       .background(Palette.background.color)
       .navigationTitle(snapshot.vehicle.name)

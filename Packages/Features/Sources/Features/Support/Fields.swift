@@ -131,7 +131,12 @@ struct BottomBar<Content: View>: ViewModifier {
 
   func body(content: Self.Content) -> some View {
     content.safeAreaBar(edge: .bottom) {
-      bar.padding(.horizontal, Spacing.margin).padding(.vertical, Spacing.s).frame(maxWidth: 640)
+      bar
+        // Like the system's own bars, it stops growing before it covers the fields.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal, Spacing.margin)
+        .padding(.vertical, Spacing.s)
+        .frame(maxWidth: 640)
     }
   }
 }
@@ -148,9 +153,19 @@ struct GarageForm<Content: View>: View {
 extension View {
   func bottomBar(@ViewBuilder _ bar: () -> some View) -> some View { modifier(BottomBar(bar: bar)) }
 
+  /// A row that sits straight on the page, with a hairline to the next one.
+  func plainRow() -> some View {
+    frame(maxWidth: .infinity, alignment: .leading)
+      .listRowBackground(Color.clear)
+      .listRowInsets(EdgeInsets(top: Spacing.xs, leading: Spacing.margin, bottom: Spacing.xs, trailing: Spacing.margin))
+      .listRowSeparatorTint(Palette.hairline)
+      .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+      .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
+  }
+
   /// The app's colours behind a system form or list.
   func garageForm() -> some View {
-    scrollContentBackground(.hidden).background(Palette.background.color)
+    scrollContentBackground(.hidden).background(Palette.background.color).toggleStyle(SwitchStyle())
   }
 }
 
@@ -158,12 +173,13 @@ extension View {
 struct AdaptiveRow<Content: View>: View {
   @Environment(\.dynamicTypeSize) private var size
   var spacing = Spacing.m
+  var alignment = VerticalAlignment.top
   @ViewBuilder let content: Content
 
   var body: some View {
     let layout =
       size.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing)) : AnyLayout(HStackLayout(alignment: .top, spacing: spacing))
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing)) : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
     layout { content }
   }
 }

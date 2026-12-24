@@ -16,7 +16,10 @@ struct DueView: View {
       }
       .background(Palette.background.color)
       .navigationTitle("Due")
-      .navigationDestination(for: Upkeep.self) { UpkeepDetailView(upkeep: $0) }
+      .toolbarTitleDisplayMode(.inlineLarge)
+      .navigationDestination(for: Upkeep.self) { upkeep in
+        UpkeepDetailView(upkeep: upkeep).zooms(from: ZoomID(tab: .due, item: "\(upkeep)"))
+      }
       .toolbar {
         if let vehicle = model.current?.vehicle {
           ToolbarItem(placement: .topBarTrailing) { AddUpkeepMenu(vehicle: vehicle, form: $form) }
@@ -31,23 +34,32 @@ struct DueView: View {
 
   private var list: some View {
     List {
+      section(.overdue)
+      section(.week)
+      // After what is urgent, so it never pushes a late service off the screen.
       ReminderOffer()
-      ForEach(DueItem.Urgency.allCases, id: \.self) { urgency in
-        let items = model.garage.due.filter { $0.urgency == urgency }
-        if !items.isEmpty {
-          Section {
-            ForEach(items) { item in
-              DueRow(item: item, form: $form) { path.append(item.upkeep) }.listRowBackground(Palette.card.color)
-            }
-          } header: {
-            header(urgency)
-          }
-        }
-      }
+      section(.month)
+      section(.later)
     }
-    .listSectionSpacing(.compact)
+    .listStyle(.plain)
+    .contentMargins(.top, 0, for: .scrollContent)
     .garageForm()
     .animation(Motion.move.animation(reduceMotion: reduceMotion), value: model.garage.due.map(\.dueOn))
+  }
+
+  @ViewBuilder private func section(_ urgency: DueItem.Urgency) -> some View {
+    let items = model.garage.due.filter { $0.urgency == urgency }
+    if !items.isEmpty {
+      Section {
+        ForEach(items) { item in
+          DueRow(item: item, form: $form) { path.append(item.upkeep) }
+            .zoomSource(ZoomID(tab: .due, item: "\(item.upkeep)"))
+            .plainRow()
+        }
+      } header: {
+        header(urgency)
+      }
+    }
   }
 
   @ViewBuilder private func header(_ urgency: DueItem.Urgency) -> some View {
@@ -59,9 +71,10 @@ struct DueView: View {
       case .later: Text("Later")
       }
     }
-    .font(.headline)
-    .foregroundStyle(Palette.text.color)
+    .font(.subheadline.weight(.semibold))
+    .foregroundStyle(Palette.textSecondary.color)
     .textCase(nil)
+    .listRowInsets(.horizontal, Spacing.margin)
     .accessibilityAddTraits(.isHeader)
   }
 
@@ -69,42 +82,41 @@ struct DueView: View {
     ScrollView {
       VStack(spacing: Spacing.m) {
         Image(systemName: "calendar.badge.checkmark").font(.largeTitle).foregroundStyle(Palette.secondaryText.color).padding(.top, Spacing.xl)
-        Text("Nothing to remember yet").font(.title2.bold())
+        Text("Nothing to remember yet").font(.title2.weight(.semibold))
         Text("Add what you would rather not keep in your head. It appears here before it is due.")
           .foregroundStyle(Palette.secondaryText.color)
           .multilineTextAlignment(.center)
         if let vehicle = model.current?.vehicle {
           VStack(spacing: Spacing.xs) {
-            suggestion("Insurance", "When does it end?", "shield.lefthalf.filled", Palette.documents) { form = .newDocument(vehicle, .insurance) }
-            suggestion("Oil change", "Every so many \(vehicle.distanceUnit.symbol) or months", "wrench.and.screwdriver.fill", Palette.service) {
-              form = .newPlan(vehicle)
-            }
-            suggestion("Car cleaner", "Or anyone else you pay regularly", "bubbles.and.sparkles.fill", Palette.cleaning) { form = .newPayment(vehicle) }
+            suggestion("Insurance", "When does it end?", "shield.lefthalf.filled") { form = .newDocument(vehicle, .insurance) }
+            Hairline()
+            suggestion("Oil change", "Every so many \(vehicle.distanceUnit.symbol) or months", "wrench.and.screwdriver.fill") { form = .newPlan(vehicle) }
+            Hairline()
+            suggestion("Car cleaner", "Or anyone else you pay regularly", "bubbles.and.sparkles.fill") { form = .newPayment(vehicle) }
           }
-          .padding(.top, Spacing.xs)
+          .padding(.top, Spacing.m)
         }
       }
-      .padding(Spacing.m)
+      .padding(Spacing.margin)
       .frame(maxWidth: 640)
       .frame(maxWidth: .infinity)
     }
   }
 
-  private func suggestion(
-    _ title: LocalizedStringKey, _ detail: LocalizedStringKey, _ symbol: String, _ color: ThemeColor, open: @escaping () -> Void
-  ) -> some View {
+  private func suggestion(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, _ symbol: String, open: @escaping () -> Void) -> some View {
     Button(action: open) {
-      Card {
-        HStack(spacing: Spacing.s) {
-          Image(systemName: symbol).font(.title3).foregroundStyle(color.color).frame(minWidth: 36)
-          VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.headline)
-            Text(detail).font(.subheadline).foregroundStyle(Palette.secondaryText.color)
-          }
-          Spacer(minLength: 0)
-          Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(.tint)
+      HStack(spacing: Spacing.s) {
+        Image(systemName: symbol).font(.title3).foregroundStyle(Palette.textSecondary.color).frame(minWidth: 36)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(title).font(.body.weight(.medium))
+          Text(detail).font(.footnote).foregroundStyle(Palette.textSecondary.color)
         }
+        .multilineTextAlignment(.leading)
+        Spacer(minLength: 0)
+        Image(systemName: "plus").font(.headline).foregroundStyle(Palette.textSecondary.color)
       }
+      .frame(minHeight: minimumTouchTarget + Spacing.s)
+      .contentShape(.rect)
     }
     .buttonStyle(.plain)
   }
@@ -123,10 +135,11 @@ struct AddUpkeepMenu: View {
   }
 }
 
-/// What, when, for which vehicle, and the one thing to do about it.
+/// How long is left, what it is, and the one thing to do about it.
 struct DueRow: View {
   @Environment(GarageModel.self) private var model
   @Environment(\.dynamicTypeSize) private var size
+  @ScaledMetric(relativeTo: .title) private var countdownWidth = 68.0
   let item: DueItem
   var showsVehicle = true
   @Binding var form: UpkeepForm?
@@ -134,37 +147,40 @@ struct DueRow: View {
 
   var body: some View {
     let text = DueText(item, model)
-    let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xs)) : AnyLayout(HStackLayout(spacing: Spacing.s))
+    let isLarge = size.isAccessibilitySize
+    let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xs)) : AnyLayout(HStackLayout(spacing: Spacing.s))
+    let vehicle = showsVehicle && model.vehicles.count > 1 ? model.vehicle(item.vehicleID)?.vehicle.name : nil
     layout {
       Button(action: open) {
-        HStack(spacing: Spacing.s) {
-          mark(text)
+        layout {
+          countdown(text.left).frame(width: isLarge ? nil : countdownWidth, alignment: .leading)
           VStack(alignment: .leading, spacing: 2) {
             Text(text.title).font(.body.weight(.medium)).lineLimit(2)
-            Text(text.when)
-              .font(.footnote.weight(item.urgency == .overdue ? .semibold : .regular))
-              .foregroundStyle(item.urgency == .overdue ? Palette.overdue.color : Palette.secondaryText.color)
-            if showsVehicle, model.vehicles.count > 1, let name = model.vehicle(item.vehicleID)?.vehicle.name {
-              Text(name).font(.footnote).foregroundStyle(Palette.secondaryText.color)
-            }
+            Text([text.detail, vehicle ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+              .font(.footnote)
+              .foregroundStyle(Palette.textSecondary.color)
+              .lineLimit(isLarge ? nil : 2)
           }
-          Spacer(minLength: 0)
+          if !isLarge { Spacer(minLength: 0) }
         }
+        .frame(minHeight: minimumTouchTarget + Spacing.xs)
         .contentShape(.rect)
       }
       .buttonStyle(.plain)
+      .accessibilityLabel([text.title, text.when, vehicle].compactMap(\.self).joined(separator: ", "))
       .accessibilityHint("Shows the details")
       action
     }
     .swipeActions(edge: .trailing) { swipes }
   }
 
-  @ViewBuilder private func mark(_ text: DueText) -> some View {
-    if case .service(let plan, let forecast) = item.subject {
-      ServiceRing(symbol: plan.item.symbol, left: 1 - forecast.progress, isOverdue: forecast.isOverdue)
-    } else {
-      CategoryBadge(text.style).frame(minWidth: 44)
+  private func countdown(_ left: (value: String, unit: String)) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(left.value).font(.title.weight(.medium)).monospacedDigit().foregroundStyle(item.urgency.color)
+      if !left.unit.isEmpty { Text(left.unit).font(.caption.weight(.medium)).foregroundStyle(item.urgency.unitColor) }
     }
+    .lineLimit(1)
+    .minimumScaleFactor(0.6)
   }
 
   @ViewBuilder private var action: some View {
@@ -178,12 +194,31 @@ struct DueRow: View {
   @ViewBuilder private var swipes: some View {
     switch item.subject {
     case .service(let plan, _):
-      Button("Edit", systemImage: "pencil") { form = .editPlan(plan) }.tint(Palette.service.color)
+      Button("Edit", systemImage: "pencil") { form = .editPlan(plan) }.tint(Palette.textSecondary.color)
     case .document(let document):
-      Button("Edit", systemImage: "pencil") { form = .editDocument(document) }.tint(Palette.service.color)
+      Button("Edit", systemImage: "pencil") { form = .editDocument(document) }.tint(Palette.textSecondary.color)
     case .payment(let payment, let period):
-      Button("Skip", systemImage: "forward.end") { Task { await model.skip(payment, period) } }.tint(Palette.secondaryText.color)
-      Button("Amount", systemImage: "pencil") { form = .changeAmount(payment, period) }.tint(Palette.service.color)
+      Button("Skip", systemImage: "forward.end") { Task { await model.skip(payment, period) } }.tint(Palette.textSecondary.color)
+      Button("Amount", systemImage: "pencil") { form = .changeAmount(payment, period) }.tint(Palette.textSecondary.color)
+    }
+  }
+}
+
+extension DueItem.Urgency {
+  /// Late is critical and soon is a warning. The words next to it always say so too.
+  var color: Color {
+    switch self {
+    case .overdue: Palette.critical.color
+    case .week: Palette.warning.color
+    case .month, .later: Palette.textPrimary.color
+    }
+  }
+
+  /// The word after the number is quieter, unless the number is urgent.
+  var unitColor: Color {
+    switch self {
+    case .overdue, .week: color
+    case .month, .later: Palette.textSecondary.color
     }
   }
 }

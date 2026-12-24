@@ -18,18 +18,18 @@ struct VehicleDetailView: View {
         ScrollView {
           VStack(spacing: 0) {
             stage(snapshot)
-            VStack(spacing: Spacing.l) {
-              CostCard(snapshot: snapshot)
+            VStack(spacing: Spacing.xl) {
+              CostSummary(snapshot: snapshot)
               plans(snapshot)
               documents(snapshot)
               payments(snapshot)
               specifications(snapshot)
               ending(snapshot)
             }
-            .padding(Spacing.m)
+            .padding(.horizontal, Spacing.margin)
+            .padding(.vertical, Spacing.m)
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
-            .background(Palette.background.color)
           }
         }
         .background(Palette.canvas.color.ignoresSafeArea())
@@ -97,7 +97,7 @@ struct VehicleDetailView: View {
     let vehicle = snapshot.vehicle
     let year = vehicle.year.map { String($0) }
     return VStack(alignment: .leading, spacing: Spacing.xs) {
-      Text("Specifications").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+      Text("Specifications").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
       FactsCard(
         facts: [
           EntryDetailView.Fact(String(localized: "Make and model"), [vehicle.make, vehicle.model, year ?? ""].filter { !$0.isEmpty }.joined(separator: " ")),
@@ -153,34 +153,36 @@ extension GarageModel {
 }
 
 /// What the vehicle has cost since it joined the garage.
-private struct CostCard: View {
+private struct CostSummary: View {
   @Environment(GarageModel.self) private var model
   let snapshot: VehicleSnapshot
 
   var body: some View {
     let vehicle = snapshot.vehicle
     let running = snapshot.analysis.runningCost()
-    Card {
-      VStack(alignment: .leading, spacing: Spacing.s) {
-        VStack(alignment: .leading, spacing: Spacing.xxs) {
-          Text("Total cost since \(model.format.fullDay(vehicle.startedAt.localDate))").font(.footnote).foregroundStyle(Palette.secondaryText.color)
-          Text(model.format.money(snapshot.analysis.spend(), main: vehicle.currency)).font(.heroNumber).minimumScaleFactor(0.5)
-        }
-        .accessibilityElement(children: .combine)
-        Hairline()
-        AdaptiveRow {
-          figure("Distance", model.format.distance(snapshot.analysis.kilometers(in: nil), in: vehicle.distanceUnit))
-          if let running {
-            figure(vehicle.distanceUnit == .miles ? "Per mile" : "Per kilometre", model.format.costPerDistance(running, in: vehicle.distanceUnit))
-          }
-        }
-        if let running, !running.excluded.isEmpty {
-          Text("Leaves out \(running.excluded.map(model.format.money).formatted(.list(type: .and)))")
-            .font(.footnote)
-            .foregroundStyle(Palette.secondaryText.color)
+    let driven = snapshot.analysis.kilometers(in: nil)
+    VStack(alignment: .leading, spacing: Spacing.m) {
+      VStack(alignment: .leading, spacing: Spacing.xxs) {
+        Text("Total cost since \(model.format.fullDay(vehicle.startedAt.localDate))").font(.subheadline).foregroundStyle(Palette.secondaryText.color)
+        Text(model.format.money(snapshot.analysis.spend(), main: vehicle.currency))
+          .heroFigure()
+          .lineLimit(1)
+          .minimumScaleFactor(0.4)
+      }
+      .accessibilityElement(children: .combine)
+      AdaptiveRow {
+        if driven > 0 { figure("Distance", model.format.distance(driven, in: vehicle.distanceUnit)) }
+        if let running, running.total.minorUnits > 0 {
+          figure(vehicle.distanceUnit == .miles ? "Per mile" : "Per kilometre", model.format.costPerDistance(running, in: vehicle.distanceUnit))
         }
       }
+      if let running, !running.excluded.isEmpty {
+        Text("Leaves out \(running.excluded.map(model.format.money).formatted(.list(type: .and)))")
+          .font(.footnote)
+          .foregroundStyle(Palette.secondaryText.color)
+      }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   private func figure(_ title: LocalizedStringKey, _ value: String) -> some View {
@@ -193,7 +195,7 @@ private struct CostCard: View {
   }
 }
 
-/// A titled card of rows with a button to add one.
+/// Rows under a title, with a button to add one.
 private struct DetailSection<Rows: View>: View {
   let title: LocalizedStringKey
   let add: LocalizedStringKey
@@ -204,31 +206,31 @@ private struct DetailSection<Rows: View>: View {
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.xs) {
       HStack {
-        Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+        Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
         Spacer()
         Button(add, systemImage: "plus", action: onAdd)
           .labelStyle(.iconOnly)
           .font(.headline)
           .buttonStyle(.quiet)
+          // The symbol lines up with the edge of the page. The touch area reaches a little past it.
+          .padding(.trailing, -Spacing.s)
       }
-      Card {
-        Group(subviews: rows) { subviews in
-          if subviews.isEmpty {
-            Button(action: onAdd) {
-              Text(empty)
-                .font(.subheadline)
-                .foregroundStyle(Palette.secondaryText.color)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, minHeight: minimumTouchTarget, alignment: .leading)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-          } else {
-            VStack(spacing: Spacing.s) {
-              ForEach(subviews) { row in
-                if row.id != subviews.first?.id { Hairline() }
-                row
-              }
+      Group(subviews: rows) { subviews in
+        if subviews.isEmpty {
+          Button(action: onAdd) {
+            Text(empty)
+              .font(.subheadline)
+              .foregroundStyle(Palette.secondaryText.color)
+              .multilineTextAlignment(.leading)
+              .frame(maxWidth: .infinity, minHeight: minimumTouchTarget, alignment: .topLeading)
+              .contentShape(.rect)
+          }
+          .buttonStyle(.plain)
+        } else {
+          VStack(spacing: Spacing.xs) {
+            ForEach(subviews) { row in
+              if row.id != subviews.first?.id { Hairline() }
+              row
             }
           }
         }

@@ -18,6 +18,14 @@ struct SampleGarage {
     return garage.records
   }
 
+  /// The first vehicle with only its latest fill-ups, to see a screen that has little to show.
+  static func starting(now: Moment, region: RegionDefaults, fills: Int) -> [any VehicleRecord] {
+    let records = usual(now: now, region: region)
+    guard let vehicle = records.lazy.compactMap({ $0 as? Vehicle }).first else { return [] }
+    let entries = records.compactMap { $0 as? EnergyEntry }.filter { $0.vehicleID == vehicle.id && $0.isFull }
+    return [vehicle] + entries.sorted { $0.moment.date > $1.moment.date }.prefix(fills).map { $0 as any VehicleRecord }
+  }
+
   /// 10 vehicles with 500 entries each, the size the quality bar is measured with.
   static func large(now: Moment, region: RegionDefaults) -> [any VehicleRecord] {
     var garage = SampleGarage(now: now, region: region)

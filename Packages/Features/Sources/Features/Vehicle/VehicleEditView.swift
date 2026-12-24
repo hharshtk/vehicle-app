@@ -54,7 +54,7 @@ struct VehicleEditView: View {
         }
       } footer: {
         if draft.second != nil {
-          Text("With two fuels the app shows cost per distance. One odometer cannot tell which fuel took you how far.")
+          Text("With two fuels the app shows cost per distance. One odometer cannot tell which fuel took you how far.").foregroundStyle(Palette.textSecondary.color)
         }
       }
       Section {
@@ -62,13 +62,13 @@ struct VehicleEditView: View {
       } header: {
         Text("Units and currency")
       } footer: {
-        Text("Entries keep the units they were typed in.")
+        Text("Entries keep the units they were typed in.").foregroundStyle(Palette.textSecondary.color)
       }
       Section {
         row("Odometer at the start") { number($draft.odometer, draft.odometerUnit.symbol) }
         row("Usual distance a month") { number($draft.expectedMonthly, draft.distanceUnit.symbol) }
       } footer: {
-        Text("The usual distance predicts services until the app has seen enough readings.")
+        Text("The usual distance predicts services until the app has seen enough readings.").foregroundStyle(Palette.textSecondary.color)
       }
     }
     .navigationTitle("Edit vehicle")

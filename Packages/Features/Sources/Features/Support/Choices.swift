@@ -134,6 +134,17 @@ struct DayPicker: View {
   }
 }
 
+/// The day and the time of an entry.
+struct MomentRow: View {
+  @Binding var date: Date
+  let latest: Date
+
+  var body: some View {
+    // The system's date button never gets narrower than its text, so beyond this it would be wider than a small phone.
+    DatePicker("Date", selection: $date, in: ...latest).dynamicTypeSize(...DynamicTypeSize.accessibility2)
+  }
+}
+
 /// A name with a value that opens a menu. The whole row reacts, not only the value.
 struct MenuRow<Value: Hashable, Options: View>: View {
   private let title: LocalizedStringKey

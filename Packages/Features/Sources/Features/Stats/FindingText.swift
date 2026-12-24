@@ -8,6 +8,17 @@ struct FindingText {
   let vehicle: Vehicle
   let model: GarageModel
 
+  /// Which day or month cost the most.
+  func text(_ spending: SpendTimeline) -> String? {
+    guard let highest = spending.highest else { return nil }
+    let amount = model.format.money(highest.amount)
+    return spending.isDaily
+      ? String(
+        localized: "The most on one day was \(amount), on \(model.format.day(highest.start, today: model.context.today)).",
+        comment: "An amount and a date, such as 12 Dec")
+      : String(localized: "\(model.format.month(highest.start)) cost the most: \(amount).", comment: "A month such as October 2026, then an amount")
+  }
+
   func text(_ finding: Finding?) -> String? {
     guard let finding else { return nil }
     let format = model.format

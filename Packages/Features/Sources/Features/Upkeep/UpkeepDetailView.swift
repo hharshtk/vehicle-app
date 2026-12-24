@@ -12,8 +12,9 @@ struct UpkeepDetailView: View {
 
   var body: some View {
     ScrollView {
-      VStack(spacing: Spacing.m) { content }
-        .padding(Spacing.m)
+      VStack(spacing: Spacing.l) { content }
+        .padding(.horizontal, Spacing.margin)
+        .padding(.vertical, Spacing.m)
         .frame(maxWidth: 640)
         .frame(maxWidth: .infinity)
     }
@@ -68,25 +69,37 @@ struct UpkeepDetailView: View {
   }
 }
 
-/// The big line at the top of each detail: what it is and when it is due.
-private struct DetailHeader<Mark: View>: View {
+/// How long is left, as the one big number of the page.
+private struct DueHero: View {
+  @Environment(GarageModel.self) private var model
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let title: String
-  let detail: String
-  var isOverdue = false
-  @ViewBuilder let mark: Mark
+  let due: DueItem?
+  /// Shown when nothing is due, such as "Stopped".
+  let otherwise: String
 
   var body: some View {
-    VStack(spacing: Spacing.xs) {
-      mark
-      Text(title).font(.title2.bold()).multilineTextAlignment(.center)
-      Text(detail)
-        .font(.subheadline.weight(isOverdue ? .semibold : .regular))
-        .foregroundStyle(isOverdue ? Palette.overdue.color : Palette.secondaryText.color)
-        .multilineTextAlignment(.center)
+    let text = due.map { DueText($0, model) }
+    VStack(spacing: Spacing.xxs) {
+      if let text, let due {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+          Text(text.left.value).heroFigure().contentTransition(reduceMotion ? .opacity : .numericText())
+          if !text.left.unit.isEmpty { Text(text.left.unit).font(.title3).foregroundStyle(due.urgency.unitColor) }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .foregroundStyle(due.urgency.color)
+        if !text.detail.isEmpty {
+          Text(text.detail).font(.subheadline).foregroundStyle(Palette.textSecondary.color).multilineTextAlignment(.center)
+        }
+      } else {
+        Text(otherwise).font(.title2.weight(.semibold)).foregroundStyle(Palette.textSecondary.color)
+      }
     }
     .frame(maxWidth: .infinity)
     .padding(.vertical, Spacing.xs)
-    .accessibilityElement(children: .combine)
+    .accessibilityElement()
+    .accessibilityLabel("\(title), \(text?.when ?? otherwise)")
   }
 }
 
@@ -118,11 +131,7 @@ private struct DocumentDetail: View {
 
   var body: some View {
     let isLocked = model.preferences.lockDocuments && !isUnlocked
-    DetailHeader(
-      title: document.name, detail: due.map { DueText($0, model).when } ?? String(localized: "No end date"), isOverdue: due?.urgency == .overdue
-    ) {
-      CategoryBadge(.expense(document.type.expenseCategory))
-    }
+    DueHero(title: document.name, due: due, otherwise: String(localized: "No end date"))
     Button("Renewed") { form = .renew(document) }.buttonStyle(.primary)
     FactsCard(
       facts: [
@@ -192,6 +201,25 @@ enum DocumentLock {
 
 // MARK: Service plans
 
+/// What is left of a service interval: full just after the service, empty when it is due.
+private struct LifeBar: View {
+  let left: Double
+  let color: Color
+
+  var body: some View {
+    Capsule()
+      .fill(Palette.raised.color)
+      .overlay {
+        GeometryReader { geometry in
+          Capsule().fill(color).frame(width: max(geometry.size.width * min(max(left, 0), 1), 0))
+        }
+      }
+      .frame(maxWidth: 220)
+      .frame(height: 5)
+      .accessibilityHidden(true)
+  }
+}
+
 private struct PlanDetail: View {
   @Environment(GarageModel.self) private var model
   let plan: ServicePlan
@@ -202,8 +230,9 @@ private struct PlanDetail: View {
     let vehicle = model.vehicle(plan.vehicleID)
     let unit = vehicle?.vehicle.distanceUnit ?? .kilometers
     if let due, case .service(_, let forecast) = due.subject {
-      DetailHeader(title: plan.name, detail: DueText(due, model).when, isOverdue: due.urgency == .overdue) {
-        ServiceRing(symbol: plan.item.symbol, left: 1 - forecast.progress, isOverdue: forecast.isOverdue).scaleEffect(1.5).padding(Spacing.m)
+      VStack(spacing: Spacing.m) {
+        DueHero(title: plan.name, due: due, otherwise: "")
+        LifeBar(left: 1 - forecast.progress, color: due.urgency.color)
       }
       Button("Done") { form = .done(plan) }.buttonStyle(.primary)
       FactsCard(
@@ -256,7 +285,7 @@ private struct HistoryCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.xs) {
-      Text("History").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+      Text("History").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
       Card {
         VStack(spacing: Spacing.s) {
           ForEach(items) { item in
@@ -285,12 +314,10 @@ private struct PaymentDetail: View {
 
   var body: some View {
     let records = model.records(of: payment)
-    DetailHeader(
-      title: payment.payee, detail: due.map { DueText($0, model).when } ?? String(localized: "Stopped"), isOverdue: due?.urgency == .overdue
-    ) { CategoryBadge(model.style(.expense(payment.category))) }
+    DueHero(title: payment.payee, due: due, otherwise: String(localized: "Stopped"))
     if case .payment(_, let period)? = due?.subject {
       Button("Paid") { Task { await model.pay(payment, period) } }.buttonStyle(.primary)
-      HStack(spacing: Spacing.s) {
+      AdaptiveRow(spacing: Spacing.s) {
         Button("Change amount") { form = .changeAmount(payment, period) }.buttonStyle(.rowAction)
         Button("Skip this time") { Task { await model.skip(payment, period) } }.buttonStyle(.rowAction)
       }
@@ -309,7 +336,7 @@ private struct PaymentDetail: View {
     let settled = records.filter { $0.status != .due }
     if !settled.isEmpty {
       VStack(alignment: .leading, spacing: Spacing.xs) {
-        Text("History").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+        Text("History").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
         FactsCard(facts: settled.compactMap { EntryDetailView.Fact(model.format.fullDay($0.dueOn), state($0)) })
       }
     }

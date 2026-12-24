@@ -19,23 +19,29 @@ struct ReminderOffer: View {
               ? "Reminders are on, but iOS does not let this app show them. This list still works."
               : "A notification at 9:00: 30, 7 and 1 days before a document ends, 14 and 3 days before a service, and on the day of a payment."
           )
-          .font(.subheadline)
+          .font(.footnote)
           .foregroundStyle(Palette.secondaryText.color)
           HStack(spacing: Spacing.xs) {
             if isBlocked {
               Button("Open Settings") {
                 if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
               }
-              .buttonStyle(.chip(isSelected: true))
+              .buttonStyle(.rowAction)
             } else {
-              Button("Turn on reminders") { Task { await model.turnOnReminders() } }.buttonStyle(.chip(isSelected: true))
-              Button("Not now") { model.preferences.hidReminderOffer = true }.buttonStyle(.chip(isSelected: false, on: Palette.background))
+              Button("Turn on reminders") { Task { await model.turnOnReminders() } }.buttonStyle(.rowAction)
+              Button("Not now") { model.preferences.hidReminderOffer = true }
+                .font(.subheadline)
+                .padding(.horizontal, Spacing.xs)
+                .buttonStyle(.quiet(Palette.textSecondary))
             }
           }
         }
-        .padding(.vertical, Spacing.xs)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Spacing.m)
+        .background(Palette.surface.color, in: .rect(cornerRadius: Radius.card))
+        .plainRow()
+        .listRowSeparator(.hidden)
       }
-      .listRowBackground(Palette.card.color)
     }
   }
 }

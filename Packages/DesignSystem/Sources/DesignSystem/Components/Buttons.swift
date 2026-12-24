@@ -66,14 +66,13 @@ extension ButtonStyle where Self == ChipStyle {
 ///
 /// A frame around a button only adds space: SwiftUI reacts to touches on the label alone. So the label gets the size.
 public struct QuietButtonStyle: ButtonStyle {
-  @Environment(\.accent) private var accent
   private let color: ThemeColor?
 
   public init(_ color: ThemeColor? = nil) { self.color = color }
 
   public func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .foregroundStyle(color?.color ?? accent)
+      .foregroundStyle((color ?? Palette.textPrimary).color)
       .frame(minWidth: minimumTouchTarget, minHeight: minimumTouchTarget)
       .opacity(configuration.isPressed ? 0.5 : 1)
       .contentShape(.rect)
@@ -87,7 +86,6 @@ extension ButtonStyle where Self == QuietButtonStyle {
 
 /// The one action of a row, such as Paid or Done.
 public struct RowActionStyle: ButtonStyle {
-  @Environment(\.accent) private var accent
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   public init() {}
@@ -95,7 +93,7 @@ public struct RowActionStyle: ButtonStyle {
   public func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(.subheadline.weight(.semibold))
-      .foregroundStyle(accent)
+      .foregroundStyle(Palette.textPrimary.color)
       .padding(.horizontal, Spacing.m)
       .frame(minWidth: 68, minHeight: 36)
       .background(Palette.raised.color, in: .capsule)

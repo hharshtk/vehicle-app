@@ -12,7 +12,7 @@ extension Decimal {
 @AxisContentBuilder
 private func quietAxis(_ label: @escaping (Double) -> String) -> some AxisContent {
   AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
-    AxisGridLine().foregroundStyle(Palette.secondaryText.color.opacity(0.18))
+    AxisGridLine().foregroundStyle(Palette.hairline)
     if let number = value.as(Double.self) {
       AxisValueLabel { Text(label(number)).foregroundStyle(Palette.secondaryText.color) }
     }
@@ -24,6 +24,20 @@ private func dateAxis(_ locale: Locale) -> some AxisContent {
   AxisMarks(values: .automatic(desiredCount: 4)) { value in
     if let date = value.as(Date.self) {
       AxisValueLabel { Text(date, format: .dateTime.month(.abbreviated).day().locale(locale)).foregroundStyle(Palette.secondaryText.color) }
+    }
+  }
+}
+
+/// At most six names, each one under the middle of its own bar.
+@AxisContentBuilder
+private func stepAxis(_ steps: [CalendarDate], label: @escaping (CalendarDate) -> String) -> some AxisContent {
+  let every = max(1, (steps.count + 5) / 6)
+  // A centred label sits halfway to the next label, so the steps without a name have an empty one.
+  AxisMarks(values: steps.map { $0.start(in: .gmt) }) { value in
+    AxisValueLabel(centered: true, collisionResolution: .disabled) {
+      if let date = value.as(Date.self) {
+        Text(value.index % every == 0 ? label(CalendarDate(date, in: .gmt)) : "").foregroundStyle(Palette.secondaryText.color).fixedSize()
+      }
     }
   }
 }
@@ -40,15 +54,19 @@ private struct Callout: View {
     }
     .padding(.horizontal, Spacing.s)
     .padding(.vertical, Spacing.xs)
-    .background(Palette.background.color, in: .rect(cornerRadius: Radius.control))
+    .background(Palette.raised.color, in: .rect(cornerRadius: Radius.control))
   }
+}
+
+extension View {
+  /// Words inside a plot stop growing before they cover it. The sentence above and the figures below keep growing.
+  fileprivate func plotText() -> some View { dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
 }
 
 // MARK: Mileage
 
 struct MileageChart: View {
   @Environment(GarageModel.self) private var model
-  @Environment(\.accent) private var accent
   @State private var selected: Date?
   let report: StatsReport
   let vehicle: Vehicle
@@ -80,7 +98,7 @@ struct MileageChart: View {
         ForEach(tanks) { tank in
           LineMark(x: .value("Date", tank.date), y: .value("Mileage", tank.value.plotted))
             .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            .foregroundStyle(accent)
+            .foregroundStyle(Palette.quietData.color)
         }
         ForEach(tanks) { tank in
           if let mark = mark(tank) {
@@ -88,8 +106,8 @@ struct MileageChart: View {
               .symbol {
                 Image(systemName: mark.symbol)
                   .font(.footnote.bold())
-                  .foregroundStyle(Palette.card.color, accent)
-                  .background(Palette.card.color, in: .circle.inset(by: -2))
+                  .foregroundStyle(Palette.canvas.color, Palette.textSecondary.color)
+                  .background(Palette.canvas.color, in: .circle.inset(by: -2))
               }
           }
         }
@@ -100,19 +118,24 @@ struct MileageChart: View {
             .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
               Callout(value: model.format.number(tank.value, 1...1) + " " + unit.symbol, detail: detail(tank))
             }
-          PointMark(x: .value("Date", tank.date), y: .value("Mileage", tank.value.plotted)).symbolSize(70).foregroundStyle(accent)
+        }
+        // The sentence above is about the last tank, until a finger picks another.
+        if let tank = nearest(tanks) ?? tanks.last {
+          PointMark(x: .value("Date", tank.date), y: .value("Mileage", tank.value.plotted)).symbolSize(90).foregroundStyle(Palette.data.color)
         }
       }
       .chartYScale(domain: (low - room)...(high + room))
       .chartYAxis { quietAxis { model.format.number(Decimal($0), 0...1) } }
       .chartXAxis { dateAxis(model.context.locale) }
       .chartXSelection(value: $selected)
+      .hapticWhileScrubbing(nearest(tanks)?.id)
       .frame(height: 190)
+      .plotText()
       .accessibilityLabel("Mileage of each tank")
 
       AdaptiveRow(spacing: Spacing.s) {
-        figure("Best", report.best) { Image(systemName: "arrow.up.circle.fill").foregroundStyle(accent).imageScale(.small) }
-        figure("Worst", report.worst) { Image(systemName: "arrow.down.circle.fill").foregroundStyle(accent).imageScale(.small) }
+        figure("Best", report.best) { Image(systemName: "arrow.up.circle.fill").imageScale(.small) }
+        figure("Worst", report.worst) { Image(systemName: "arrow.down.circle.fill").imageScale(.small) }
         if let average {
           ChartFigure("Average", model.format.number(average, 1...1), String(localized: "all tanks")) { DashMark() }
         }
@@ -190,7 +213,58 @@ private struct DashMark: View {
 
 // MARK: Spending
 
-/// Ranked bars. The symbol, the name and the amount say what each one is, so colour only repeats it.
+/// One bar for each day or month. The highest one stands out, or the one under the finger.
+struct SpendingChart: View {
+  @Environment(GarageModel.self) private var model
+  @State private var selected: Date?
+  let spending: SpendTimeline
+
+  var body: some View {
+    let unit: Calendar.Component = spending.isDaily ? .day : .month
+    let marked = scrubbed ?? spending.highest
+    Chart(spending.steps) { step in
+      BarMark(
+        x: .value("Date", step.start.start(in: .gmt), unit: unit, calendar: .gmt),
+        y: .value("Amount", step.amount.amount.plotted), width: .ratio(0.62)
+      )
+      .clipShape(.rect(topLeadingRadius: 4, topTrailingRadius: 4))
+      .foregroundStyle(step == marked ? Palette.data.color : Palette.quietData.color)
+      .annotation(position: .top, overflowResolution: .init(x: .fit(to: .plot), y: .disabled)) {
+        if step == marked {
+          if step == scrubbed {
+            Callout(value: model.format.money(step.amount), detail: name(step))
+          } else {
+            Text(model.format.money(step.amount)).font(.footnote.weight(.semibold)).monospacedDigit()
+          }
+        }
+      }
+      .accessibilityLabel(name(step))
+      .accessibilityValue(model.format.money(step.amount))
+    }
+    .chartYScale(domain: 0...((spending.highest?.amount.amount.plotted ?? 1) * 1.3))
+    .chartYAxis { quietAxis { model.format.number(Decimal($0)) } }
+    .chartXAxis {
+      stepAxis(spending.steps.map(\.start)) { spending.isDaily ? $0.day.formatted() : model.format.shortMonth($0) }
+    }
+    .chartXSelection(value: $selected)
+    .hapticWhileScrubbing(scrubbed?.id)
+    .frame(height: 190)
+    .plotText()
+    .accessibilityLabel(spending.isDaily ? "Spending per day" : "Spending per month")
+  }
+
+  private var scrubbed: SpendTimeline.Step? {
+    guard let selected else { return nil }
+    let day = CalendarDate(selected, in: .gmt)
+    return spending.steps.first { $0.start == (spending.isDaily ? day : day.startOfMonth) }
+  }
+
+  private func name(_ step: SpendTimeline.Step) -> String {
+    spending.isDaily ? model.format.day(step.start, today: model.context.today) : model.format.month(step.start)
+  }
+}
+
+/// Ranked bars, with the largest one picked out. The symbol, the name and the amount say what each one is.
 struct SpendChart: View {
   @Environment(GarageModel.self) private var model
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -207,14 +281,14 @@ struct SpendChart: View {
         let style = model.style(slice.kind)
         VStack(alignment: .leading, spacing: Spacing.xs) {
           HStack(alignment: .firstTextBaseline) {
-            Label { Text(style.name) } icon: { Image(systemName: style.symbol).foregroundStyle(style.color.color) }
+            Label { Text(style.name) } icon: { Image(systemName: style.symbol).foregroundStyle(Palette.textSecondary.color) }
               .labelReservedIconWidth(26)
               .font(.subheadline)
             Spacer(minLength: Spacing.xs)
             Text(model.format.money(slice.amount)).font(.subheadline.weight(.semibold)).monospacedDigit()
           }
           Capsule()
-            .fill(style.color.color)
+            .fill(slice.id == slices.first?.id ? Palette.data.color : Palette.quietData.color)
             .frame(height: 8)
             .containerRelativeWidth(slice.share / largest)
         }
@@ -261,19 +335,19 @@ struct CostSplit: View {
     let share = energy.map { min(Double($0.total.minorUnits) / Double(max(running.total.minorUnits, 1)), 1) } ?? 0
     let energyStyle: CategoryStyle = vehicle.primaryEnergy == .electric ? .charge : .fuel
     VStack(alignment: .leading, spacing: Spacing.s) {
-      Text(model.format.costPerDistance(running, in: vehicle.distanceUnit)).font(.heroNumber).minimumScaleFactor(0.5)
+      Text(model.format.costPerDistance(running, in: vehicle.distanceUnit)).font(.heroNumber).monospacedDigit().minimumScaleFactor(0.5)
       GeometryReader { geometry in
         HStack(spacing: 2) {
-          Capsule().fill(energyStyle.color.color).frame(width: max((geometry.size.width - 2) * share, 0))
-          Capsule().fill(Palette.secondaryText.color.opacity(0.45))
+          Capsule().fill(Palette.data.color).frame(width: max((geometry.size.width - 2) * share, 0))
+          Capsule().fill(Palette.quietData.color)
         }
       }
       .frame(height: 8)
       .accessibilityHidden(true)
       AdaptiveRow(spacing: Spacing.s) {
-        if let energy { part(Text(energyStyle.name), energyStyle.color.color, energy.per(vehicle.distanceUnit)) }
+        if let energy { part(Text(energyStyle.name), Palette.data.color, energy.per(vehicle.distanceUnit)) }
         part(
-          Text("Everything else"), Palette.secondaryText.color.opacity(0.45),
+          Text("Everything else"), Palette.quietData.color,
           running.per(vehicle.distanceUnit) - (energy?.per(vehicle.distanceUnit) ?? 0))
       }
       if !running.excluded.isEmpty {
@@ -309,7 +383,6 @@ struct PriceChart: View {
     let values = prices.map(\.perUnit.plotted)
     let (low, high) = (values.min() ?? 0, values.max() ?? 1)
     let room = max((high - low) * 0.25, high * 0.01)
-    let color = Palette.energy.color
     VStack(alignment: .leading, spacing: Spacing.s) {
       Chart {
         ForEach(prices) { price in
@@ -317,7 +390,7 @@ struct PriceChart: View {
           LineMark(x: .value("Date", price.moment.date), y: .value("Price", price.perUnit.plotted))
             .interpolationMethod(.stepEnd)
             .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            .foregroundStyle(color)
+            .foregroundStyle(Palette.quietData.color)
         }
         if let nearest {
           RuleMark(x: .value("Date", nearest.moment.date))
@@ -328,19 +401,21 @@ struct PriceChart: View {
             }
         }
         if let marked = nearest ?? prices.last {
-          PointMark(x: .value("Date", marked.moment.date), y: .value("Price", marked.perUnit.plotted)).symbolSize(70).foregroundStyle(color)
+          PointMark(x: .value("Date", marked.moment.date), y: .value("Price", marked.perUnit.plotted)).symbolSize(90).foregroundStyle(Palette.data.color)
         }
       }
       .chartYScale(domain: (low - room)...(high + room))
       .chartYAxis { quietAxis { model.format.number(Decimal($0), 0...2) } }
       .chartXAxis { dateAxis(model.context.locale) }
       .chartXSelection(value: $selected)
+      .hapticWhileScrubbing(nearest?.id)
       .frame(height: 170)
+      .plotText()
       .accessibilityLabel("Price of each fill-up")
 
       AdaptiveRow(spacing: Spacing.s) {
         if let last = prices.last {
-          ChartFigure("Latest", perUnit(last), day(last)) { Circle().fill(color).frame(width: 8, height: 8) }
+          ChartFigure("Latest", perUnit(last), day(last)) { Circle().fill(Palette.data.color).frame(width: 8, height: 8) }
         }
         if let lowest = prices.min(by: { $0.perUnit < $1.perUnit }) { ChartFigure("Lowest", perUnit(lowest), day(lowest)) {} }
         if let highest = prices.max(by: { $0.perUnit < $1.perUnit }) { ChartFigure("Highest", perUnit(highest), day(highest)) {} }
@@ -363,9 +438,10 @@ struct PriceChart: View {
 
 struct DistanceChart: View {
   @Environment(GarageModel.self) private var model
-  @Environment(\.accent) private var accent
   @State private var selected: Date?
   let months: [StatsReport.Month]
+  /// The month that the sentence above is about.
+  let highlighted: CalendarDate?
   let vehicle: Vehicle
 
   var body: some View {
@@ -378,36 +454,43 @@ struct DistanceChart: View {
       )
       .clipShape(.rect(topLeadingRadius: 4, topTrailingRadius: 4))
       // The current month is not over yet.
-      .foregroundStyle(accent.opacity(isCurrent ? 0.45 : 1))
-      .annotation(position: .top) {
+      .foregroundStyle((month.start == chosen?.start ? Palette.data.color : Palette.quietData.color).opacity(isCurrent ? 0.5 : 1))
+      .annotation(position: .top, overflowResolution: .init(x: .fit(to: .plot), y: .disabled)) {
         if month.start == chosen?.start {
-          Text(model.format.number(unit.from(kilometers: month.kilometers))).font(.footnote.weight(.semibold)).monospacedDigit()
+          if month == scrubbed {
+            Callout(value: model.format.distance(month.kilometers, in: unit), detail: model.format.month(month.start))
+          } else {
+            Text(model.format.number(unit.from(kilometers: month.kilometers))).font(.footnote.weight(.semibold)).monospacedDigit()
+          }
         }
       }
+      .accessibilityLabel(model.format.month(month.start))
+      .accessibilityValue(model.format.distance(month.kilometers, in: unit))
     }
+    .chartYScale(domain: 0...max(unit.from(kilometers: months.map(\.kilometers).max() ?? 0).plotted * 1.3, 1))
     .chartYAxis { quietAxis { model.format.number(Decimal($0)) } }
     .chartXAxis {
-      AxisMarks(values: .stride(by: .month, count: max(1, (months.count + 5) / 6), calendar: .gmt)) { value in
-        if let date = value.as(Date.self) {
-          AxisValueLabel(centered: true) { Text(model.format.shortMonth(CalendarDate(date, in: .gmt))).foregroundStyle(Palette.secondaryText.color) }
-        }
-      }
+      stepAxis(months.map(\.start), label: model.format.shortMonth)
     }
     .chartXSelection(value: $selected)
-    .frame(height: 170)
+    .hapticWhileScrubbing(scrubbed?.id)
+    .frame(height: 190)
+    .plotText()
     .accessibilityLabel("Distance per month in \(unit.name)")
     if months.contains(where: { $0.start == model.context.today.startOfMonth }) {
       Text("The lighter bar is this month so far.").font(.footnote).foregroundStyle(Palette.secondaryText.color)
     }
   }
 
-  /// The month under the finger, or the best one.
+  private var scrubbed: StatsReport.Month? {
+    guard let selected else { return nil }
+    let start = CalendarDate(selected, in: .gmt).startOfMonth
+    return months.first { $0.start == start }
+  }
+
+  /// The month under the finger, the one in the sentence, or the longest one.
   private var chosen: StatsReport.Month? {
-    if let selected {
-      let start = CalendarDate(selected, in: .gmt).startOfMonth
-      return months.first { $0.start == start }
-    }
-    return months.max { $0.kilometers < $1.kilometers }
+    scrubbed ?? months.first { $0.start == highlighted } ?? months.max { $0.kilometers < $1.kilometers }
   }
 }
 
