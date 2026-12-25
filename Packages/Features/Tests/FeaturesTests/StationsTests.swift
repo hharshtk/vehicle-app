@@ -20,10 +20,18 @@ private final class HeldSearch: StationSearch {
 
   func region(of query: String, near region: MKCoordinateRegion?) async throws -> MKCoordinateRegion? { nil }
   func openDirections(to place: StationPlace) {}
-  func answer(_ index: Int, _ names: [String]) {
-    waiting[index].resume(returning: names.map { StationPlace(name: $0, address: "", coordinate: home, placeID: $0) })
+  /// - Parameter north: Kilometres between one place and the next.
+  func answer(_ index: Int, _ names: [String], north: Double = 0) {
+    waiting[index].resume(returning: names.enumerated().map { number, name in
+      let coordinate = CLLocationCoordinate2D(latitude: home.latitude + Double(number) * north / 111, longitude: home.longitude)
+      return StationPlace(name: name, address: "", coordinate: coordinate, placeID: name)
+    })
   }
+
+  func fail(_ index: Int, _ error: any Error) { waiting[index].resume(throwing: error) }
 }
+
+private let five = ["A", "B", "C", "D", "E"]
 
 /// A location the test moves.
 private struct GivenLocation: LocationSource {
@@ -84,7 +92,7 @@ struct StationsModelTests {
     defer { following.cancel() }
     await wait { search.asked.count == 1 }
     let first = try #require(model.move)
-    search.answer(0, ["A", "B", "C"])
+    search.answer(0, five)
     await wait { model.phase == .ready && model.move != first }
     let second = try #require(model.move)
     #expect(second.region.span.latitudeDelta < first.region.span.latitudeDelta / 2)
@@ -173,7 +181,7 @@ struct StationsModelTests {
     let following = Task { await model.followLocation() }
     defer { following.cancel() }
     await wait { search.asked.count == 1 }
-    search.answer(0, ["A"])
+    search.answer(0, five)
     await wait { model.phase == .ready }
 
     let near = search.asked[0]
@@ -199,6 +207,125 @@ struct StationsModelTests {
     #expect(model.searchHere == .tooFar)
   }
 
+  // MARK: Zooming out
+
+  /// One pump around the corner is not an answer: the owner wants to see a few.
+  @Test func withFewPumpsNearbyItLooksFurtherBeforeItShowsThem() async throws {
+    let search = HeldSearch()
+    let model = try await make(services: StationServices { search } location: { SampleLocation() })
+    let following = Task { await model.followLocation() }
+    defer { following.cancel() }
+    await wait { search.asked.count == 1 }
+    search.answer(0, ["A"])
+    await wait { search.asked.count == 2 }
+    #expect(model.phase == .loading)
+    #expect(search.asked[1].span.latitudeDelta > search.asked[0].span.latitudeDelta * 2)
+    search.answer(1, five, north: 4)
+    await wait { model.phase == .ready }
+    #expect(model.items.map(\.place.name) == five)
+    let height = try #require(model.move?.region.span.latitudeDelta) * 111
+    #expect(height > 32, "All five are 16 km away or less, and fit on the map")
+  }
+
+  @Test func theFewNearbyStayWhenLookingFurtherFails() async throws {
+    let search = HeldSearch()
+    let model = try await make(services: StationServices { search } location: { SampleLocation() })
+    let following = Task { await model.followLocation() }
+    defer { following.cancel() }
+    await wait { search.asked.count == 1 }
+    search.answer(0, ["A"])
+    await wait { search.asked.count == 2 }
+    search.fail(1, StationSearchError.failed)
+    await wait { model.phase == .ready }
+    #expect(model.items.map(\.place.name) == ["A"])
+  }
+
+  @Test func zoomingOutAddsPumpsAndKeepsTheOnesThere() async throws {
+    let search = HeldSearch()
+    let model = try await make(services: StationServices { search } location: { SampleLocation() })
+    let following = Task { await model.followLocation() }
+    defer { following.cancel() }
+    await wait { search.asked.count == 1 }
+    search.answer(0, five)
+    await wait { model.phase == .ready }
+    model.select("B", onMap: true)
+    let move = model.move
+
+    var wide = search.asked[0]
+    wide.span = MKCoordinateSpan(latitudeDelta: wide.span.latitudeDelta * 2, longitudeDelta: wide.span.longitudeDelta * 2)
+    model.mapSettled(at: wide, byOwner: false)
+    #expect(model.searchHere == .hidden, "The app moved the map itself")
+    model.mapSettled(at: wide, byOwner: true)
+    await wait { search.asked.count == 2 }
+    #expect(model.searchHere == .searching)
+    #expect(model.phase == .ready, "The list stays while it looks")
+    search.answer(1, ["B", "F"], north: 9)
+    await wait { model.items.count == 6 }
+    #expect(Set(model.items.map(\.place.name)) == Set(five + ["F"]))
+    #expect(model.searchHere == .hidden)
+    #expect(model.selectedID == "B")
+    #expect(model.move == move, "The map stays where the owner put it")
+
+    // Closer again: everything there is known.
+    model.mapSettled(at: search.asked[0], byOwner: true)
+    #expect(model.searchHere == .hidden)
+    #expect(search.asked.count == 2)
+  }
+
+  @Test func whenZoomingOutFindsNothingNewBecauseOfAnErrorTheListStays() async throws {
+    let search = HeldSearch()
+    let model = try await make(services: StationServices { search } location: { SampleLocation() })
+    let following = Task { await model.followLocation() }
+    defer { following.cancel() }
+    await wait { search.asked.count == 1 }
+    search.answer(0, five)
+    await wait { model.phase == .ready }
+    var wide = search.asked[0]
+    wide.span.latitudeDelta *= 2
+    model.mapSettled(at: wide, byOwner: true)
+    await wait { search.asked.count == 2 }
+    search.fail(1, StationSearchError.offline)
+    await wait { model.searchHere == .offered }
+    #expect(model.searchHere == .offered)
+    #expect(model.phase == .ready)
+    #expect(model.items.count == 5)
+  }
+
+  @Test func zoomingOutWhileItLoadsCountsToo() async throws {
+    let search = HeldSearch()
+    let model = try await make(services: StationServices { search } location: { SampleLocation() })
+    let following = Task { await model.followLocation() }
+    defer { following.cancel() }
+    await wait { search.asked.count == 1 }
+    let move = model.move
+    var wide = search.asked[0]
+    wide.span.latitudeDelta *= 2
+    model.mapSettled(at: wide, byOwner: true)
+    search.answer(0, five)
+    await wait { search.asked.count == 2 }
+    #expect(search.asked[1].span.latitudeDelta == wide.span.latitudeDelta)
+    #expect(model.move == move)
+  }
+
+  /// Pins on top of each other cannot be read or tapped. The list still has them all.
+  @Test func pinsThatWouldOverlapWaitForACloserLook() async throws {
+    let search = HeldSearch()
+    let model = try await make(services: StationServices { search } location: { SampleLocation() })
+    let following = Task { await model.followLocation() }
+    defer { following.cancel() }
+    await wait { search.asked.count == 1 }
+    search.answer(0, five, north: 0.5)
+    await wait { model.phase == .ready }
+    let center = home
+    model.mapSettled(at: MKCoordinateRegion(center: center, latitudinalMeters: 5_000, longitudinalMeters: 5_000), byOwner: false)
+    #expect(model.pins.count == 5)
+    model.mapSettled(at: MKCoordinateRegion(center: center, latitudinalMeters: 50_000, longitudinalMeters: 50_000), byOwner: false)
+    #expect(model.pins.map(\.place.name) == ["A"])
+    #expect(model.items.count == 5)
+    model.select("D", onMap: false)
+    #expect(model.pins.map(\.place.name).contains("D"), "The chosen one always shows")
+  }
+
   @Test func anOutdatedAnswerIsIgnored() async throws {
     let search = HeldSearch()
     let model = try await make(services: StationServices { search } location: { SampleLocation() })
@@ -208,11 +335,11 @@ struct StationsModelTests {
     model.mapSettled(at: search.asked[0], byOwner: false)
     model.searchVisibleArea()
     await wait { search.asked.count == 2 }
-    search.answer(1, ["New"])
+    search.answer(1, five)
     await wait { model.phase == .ready }
     search.answer(0, ["Old"])
     try await Task.sleep(for: .milliseconds(50))
-    #expect(model.items.map(\.place.name) == ["New"])
+    #expect(model.items.map(\.place.name) == five)
     #expect(model.phase == .ready)
   }
 
@@ -224,7 +351,7 @@ struct StationsModelTests {
     defer { following.cancel() }
     location.yield(.exact(home))
     await wait { search.asked.count == 1 }
-    search.answer(0, ["A"])
+    search.answer(0, five)
     await wait { model.phase == .ready }
     #expect(model.items[0].distance == "0.1\u{00A0}km")
     location.yield(.exact(.init(latitude: home.latitude + 0.018, longitude: home.longitude)))

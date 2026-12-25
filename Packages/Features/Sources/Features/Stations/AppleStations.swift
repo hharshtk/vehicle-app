@@ -5,24 +5,78 @@ import VehicleCore
 /// Asks Apple Maps. What leaves the phone is the area to look in, the kind of place and a typed search, nothing else.
 @MainActor
 final class AppleStationSearch: StationSearch {
-  private var cancelRunning: (() -> Void)?
+  private var cancels: [() -> Void] = []
   /// For directions. Gone with the screen.
   private var items: [String: MKMapItem] = [:]
 
+  /// Two requests, because neither is enough alone. The one for points of interest finds everything, but only about a
+  /// kilometre around the middle, however large the region is. The one in words covers the region, but gives 25 at most.
   func stations(_ kind: StationKind, in region: MKCoordinateRegion) async throws -> [StationPlace] {
+    cancelRunning()
+    async let middle = inTheMiddle(kind, region)
+    let words = await inWords(kind, region)
+    var answers = [await middle, words]
+    if case .success(let places) = words, places.count >= Self.mostInOneAnswer {
+      // There are more than it told, so ask for each quarter.
+      let quarters = Self.quarters(of: region)
+      async let a = inWords(kind, quarters[0])
+      async let b = inWords(kind, quarters[1])
+      async let c = inWords(kind, quarters[2])
+      async let d = inWords(kind, quarters[3])
+      answers += [await a, await b, await c, await d]
+    }
+    try Task.checkCancellation()
+    let found = answers.compactMap { try? $0.get() }
+    // One answer is enough. Only without any is it an error.
+    if found.isEmpty, let first = answers.first { return try first.get() }
+    var known: Set<String> = []
+    return found.joined().filter { known.insert($0.id).inserted }
+  }
+
+  /// Apple Maps gives 25 places at most. Some are dropped below, so this is a little less.
+  private static let mostInOneAnswer = 20
+
+  private func inTheMiddle(_ kind: StationKind, _ region: MKCoordinateRegion) async -> Result<[StationPlace], any Error> {
     let request = MKLocalPointsOfInterestRequest(coordinateRegion: region)
-    request.pointOfInterestFilter = MKPointOfInterestFilter(including: [kind == .charger ? .evCharger : .gasStation])
-    return try await run(MKLocalSearch(request: request)) { response in
-      self.items = [:]
-      return response.mapItems.compactMap { item in
-        let place = Self.place(item, kind)
-        // Some places come back twice.
-        return self.items.updateValue(item, forKey: place.id) == nil ? place : nil
-      }
-    } ?? []
+    request.pointOfInterestFilter = MKPointOfInterestFilter(including: [kind.category])
+    return await answer(MKLocalSearch(request: request), kind)
+  }
+
+  private func inWords(_ kind: StationKind, _ region: MKCoordinateRegion) async -> Result<[StationPlace], any Error> {
+    // Not text for the owner: Apple Maps understands it in every country, and the filter does the rest.
+    let request = MKLocalSearch.Request(naturalLanguageQuery: kind == .charger ? "EV charger" : "fuel", region: region)
+    request.pointOfInterestFilter = MKPointOfInterestFilter(including: [kind.category])
+    request.resultTypes = .pointOfInterest
+    request.regionPriority = .required
+    return await answer(MKLocalSearch(request: request), kind)
+  }
+
+  static func quarters(of region: MKCoordinateRegion) -> [MKCoordinateRegion] {
+    let half = MKCoordinateSpan(latitudeDelta: region.span.latitudeDelta / 2, longitudeDelta: region.span.longitudeDelta / 2)
+    return [(-0.5, -0.5), (-0.5, 0.5), (0.5, -0.5), (0.5, 0.5)].map { north, east in
+      let center = CLLocationCoordinate2D(
+        latitude: region.center.latitude + north * half.latitudeDelta, longitude: region.center.longitude + east * half.longitudeDelta)
+      return MKCoordinateRegion(center: center, span: half)
+    }
+  }
+
+  private func answer(_ search: MKLocalSearch, _ kind: StationKind) async -> Result<[StationPlace], any Error> {
+    do {
+      return .success(
+        try await run(search) { response in
+          response.mapItems.compactMap { item in
+            // The search in words lets some others through, such as a shop next to a pump.
+            guard item.pointOfInterestCategory == kind.category else { return nil }
+            let place = Self.place(item, kind)
+            self.items[place.id] = item
+            return place
+          }
+        } ?? [])
+    } catch { return .failure(error) }
   }
 
   func region(of query: String, near region: MKCoordinateRegion?) async throws -> MKCoordinateRegion? {
+    cancelRunning()
     let request = MKLocalSearch.Request(naturalLanguageQuery: query)
     if let region { request.region = region }
     return try await run(MKLocalSearch(request: request)) { response in
@@ -48,7 +102,7 @@ final class AppleStationSearch: StationSearch {
       placeID: item.identifier?.rawValue, alternateIDs: Set(item.alternateIdentifiers.map(\.rawValue)))
   }
 
-  /// One search at a time. The next one, or closing the screen, cancels it at once and does not wait for Apple's answer.
+  /// The next search, or closing the screen, cancels it at once and does not wait for Apple's answer.
   @MainActor
   private final class Run<Result: Sendable> {
     private let search: MKLocalSearch
@@ -79,13 +133,17 @@ final class AppleStationSearch: StationSearch {
     }
   }
 
+  private func cancelRunning() {
+    cancels.forEach { $0() }
+    cancels = []
+  }
+
   /// - Returns: `nil` when Apple Maps found nothing.
   private func run<Result: Sendable>(
     _ search: MKLocalSearch, _ read: @escaping @MainActor (MKLocalSearch.Response) -> Result?
   ) async throws -> Result? {
-    cancelRunning?()
     let run = Run<Result>(search)
-    cancelRunning = { run.cancel() }
+    cancels.append { run.cancel() }
     return try await withTaskCancellationHandler {
       try await run.start(read)
     } onCancel: {
@@ -103,6 +161,10 @@ final class AppleStationSearch: StationSearch {
     }
     return .failed
   }
+}
+
+extension StationKind {
+  fileprivate var category: MKPointOfInterestCategory { self == .charger ? .evCharger : .gasStation }
 }
 
 /// Asks for "while using" on the first use, and lets go of the location as soon as nobody listens.

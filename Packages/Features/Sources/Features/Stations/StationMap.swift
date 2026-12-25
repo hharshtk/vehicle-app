@@ -13,7 +13,7 @@ struct StationMap: View {
   var body: some View {
     Map(position: $camera, interactionModes: [.pan, .zoom], selection: Binding { stations.selectedID } set: { stations.select($0, onMap: true) }) {
       UserAnnotation()
-      ForEach(stations.items) { item in
+      ForEach(stations.pins) { item in
         Annotation(coordinate: item.place.coordinate, anchor: .bottom) {
           StationPin(kind: stations.kind, isSelected: item.id == stations.selectedID)
         } label: {
@@ -67,14 +67,8 @@ struct StationMap: View {
           Button("Search this area", systemImage: "magnifyingglass") { stations.searchVisibleArea() }
             .buttonStyle(.floating)
             .transition(.opacity)
-        case .tooFar:
-          Text("Zoom in to search here")
-            .font(.subheadline)
-            .foregroundStyle(Palette.textSecondary.color)
-            .padding(.horizontal, Spacing.m)
-            .frame(minHeight: minimumTouchTarget)
-            .glassEffect(.regular, in: .capsule)
-            .transition(.opacity)
+        case .searching: note(Text(stations.kind.looking))
+        case .tooFar: note(Text("Zoom in to search here"))
         }
       }
       .frame(maxWidth: .infinity)
@@ -88,6 +82,16 @@ struct StationMap: View {
     .padding(.horizontal, Spacing.s)
     .padding(.bottom, Spacing.l)
     .animation(Motion.tap.animation(reduceMotion: reduceMotion), value: stations.searchHere)
+  }
+
+  private func note(_ text: Text) -> some View {
+    text
+      .font(.subheadline)
+      .foregroundStyle(Palette.textSecondary.color)
+      .padding(.horizontal, Spacing.m)
+      .frame(minHeight: minimumTouchTarget)
+      .glassEffect(.regular, in: .capsule)
+      .transition(.opacity)
   }
 }
 

@@ -176,12 +176,27 @@ final class StationTests: XCTestCase {
 
     XCTAssertFalse(app.buttons["Search this area"].exists, "The app moved the map itself")
     let middle = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: map.frame.midX, dy: map.frame.midY + 60))
-    middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: -180, dy: 0)))
+    // Pumps are loaded a little beyond the edges, so the offer comes after more than a small move.
+    for _ in 0..<3 { middle.withOffset(CGVector(dx: 100, dy: 0)).press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: -150, dy: 0))) }
     let again = app.buttons["Search this area"]
     XCTAssertTrue(again.waitForExistence(timeout: 5))
     keepScreenshot("search this area")
     again.tap()
     XCTAssertTrue(again.waitForNonExistence(timeout: 5))
+  }
+
+  func testZoomingOutBringsMorePumps() throws {
+    open("-sheet", "stations")
+    XCTAssertTrue(row("Hill Stop").waitForExistence(timeout: 10))
+    sleep(2)
+    let list = app.scrollViews.firstMatch
+    list.swipeUp()
+    XCTAssertFalse(row("Northern Cross").exists)
+    app.descendants(matching: .any)["map"].firstMatch.pinch(withScale: 0.3, velocity: -1)
+    for _ in 0..<4 where !row("Northern Cross").waitForExistence(timeout: 2) { list.swipeUp() }
+    XCTAssertTrue(row("Northern Cross").exists)
+    XCTAssertTrue(row("Ring Road Fuels").exists, "The ones from before stay")
+    keepScreenshot("zoomed out")
   }
 
   func testAnElectricVehicleSaysCharger() throws {
