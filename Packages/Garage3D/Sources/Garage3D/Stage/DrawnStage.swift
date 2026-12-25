@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import VehicleCore
 
-/// The vehicle as a drawing from the side. It stands in while a model loads, and for body types without one.
+/// The vehicle as a drawing from the side. It stands in while a model loads, or when 3D cannot be drawn.
 public struct DrawnStage: VehicleStage {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.colorScheme) private var scheme
@@ -19,7 +19,7 @@ public struct DrawnStage: VehicleStage {
     GeometryReader { proxy in
       let size = proxy.size
       let ground = size.height * 0.72
-      let width = min(size.width * (look.type == .hatchback ? 1.08 : 0.94), size.height * 1.78, 640)
+      let width = min(size.width * (look.type.isTwoWheeler ? 0.94 : 1.08), size.height * 1.78, 640)
       ZStack {
         drawing
           .id(look.paint)

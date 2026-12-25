@@ -1,0 +1,127 @@
+/// Five cars. Original, friendly shapes, not real models.
+extension CarShape {
+  private static func points(_ pairs: [(Float, Float)]) -> [Point2] { pairs.map { Point2($0.0, $0.1) } }
+
+  static let hatchback = CarShape(
+    frontAxle: 1.24, rearAxle: -1.21, wheelRadius: 0.345, archRadius: 0.398, track: 0.752, tyreWidth: 0.215, sill: 0.205,
+    halfWidth: 0.862, waist: 0.60, waistReach: 0.42, nose: 1.955, tail: 1.865, corner: 0.50,
+    deck: 0.985, deckRise: 0.018, bonnetDrop: 0.17, bonnetStart: 0.70, bonnetEnd: 2.05,
+    screen: Slope(point: [1.05, 0.93], normal: [0.585, 0.811], bulge: 0.13),
+    back: Slope(point: [-1.70, 0.95], normal: [-0.790, 0.613], bulge: 0.10),
+    lean: 0.775, leanHeight: 0.95, leanSlope: 0.27, roof: 1.505, roofPeak: -0.30, roofCurve: 0.050,
+    cabinBack: -1.69, cabinFloor: 0.78, spineBack: -1.12, spineFront: 1.15, spineHeight: 0.62,
+    sideWindows: [
+      points([(0.76, 0.990), (0.27, 1.362), (-0.235, 1.398), (-0.235, 0.990)]),
+      points([(-0.315, 0.990), (-0.315, 1.400), (-1.03, 1.360), (-1.29, 1.07), (-1.23, 0.990)]),
+    ],
+    windscreen: points([(-0.9, 0.975), (0.625, 0.985), (0.495, 1.400), (-0.9, 1.420)]),
+    rearGlass: points([(-0.9, 1.035), (0.595, 1.035), (0.49, 1.355), (-0.9, 1.372)]),
+    windscreenFrom: 0.25, rearGlassTo: -0.8,
+    headlamp: [0.61, 0.690], headlampHalf: [0.165, 0.078], taillamp: [0.665, 0.800], taillampHalf: [0.085, 0.105],
+    intakeHeight: 0.335, intakeHalf: [0.50, 0.052], skirt: 0.262,
+    frontDoor: points([(0.80, 0.34), (0.80, 1.00), (0.285, 1.392), (-0.275, 1.430), (-0.275, 0.34)]),
+    rearDoor: points([(-0.275, 0.34), (-0.275, 1.430), (-1.05, 1.392), (-1.335, 1.06), (-1.20, 0.34)]),
+    bonnetLid: points([(-0.9, 1.10), (0.655, 1.10), (0.585, 1.69), (-0.9, 1.80)]), bonnetAbove: 0.72,
+    tailDoor: points([(-0.9, 0.545), (0.545, 0.545), (0.545, 0.99), (0.640, 1.02), (0.535, 1.405), (-0.9, 1.42)]),
+    flap: [-1.44, 0.845], mirror: [0.70, 0.985], handles: [-0.135, -1.02], handleHeight: 0.885,
+    frontPlate: 0.475, rearPlate: 0.655)
+
+  static let sedan = CarShape(
+    frontAxle: 1.38, rearAxle: -1.33, wheelRadius: 0.345, archRadius: 0.398, track: 0.762, tyreWidth: 0.215, sill: 0.205,
+    halfWidth: 0.875, waist: 0.60, waistReach: 0.42, nose: 2.15, tail: 2.22, corner: 0.48,
+    deck: 0.990, deckRise: 0.012, bonnetDrop: 0.17, bonnetStart: 0.85, bonnetEnd: 2.25,
+    screen: Slope(point: [1.12, 0.93], normal: [0.550, 0.835], bulge: 0.13),
+    back: Slope(point: [-1.45, 0.98], normal: [-0.530, 0.848], bulge: 0.08),
+    lean: 0.785, leanHeight: 0.95, leanSlope: 0.27, roof: 1.470, roofPeak: -0.20, roofCurve: 0.055,
+    cabinBack: -1.62, cabinFloor: 0.78, spineBack: -1.45, spineFront: 1.35, spineHeight: 0.62,
+    sideWindows: [
+      points([(0.82, 0.990), (0.32, 1.335), (-0.18, 1.370), (-0.18, 0.990)]),
+      points([(-0.26, 0.990), (-0.26, 1.370), (-0.72, 1.340), (-1.09, 1.07), (-1.10, 0.990)]),
+    ],
+    windscreen: points([(-0.9, 0.975), (0.630, 0.985), (0.500, 1.370), (-0.9, 1.390)]),
+    rearGlass: points([(-0.9, 1.070), (0.585, 1.070), (0.500, 1.335), (-0.9, 1.350)]),
+    windscreenFrom: 0.25, rearGlassTo: -0.5,
+    headlamp: [0.62, 0.690], headlampHalf: [0.175, 0.064], taillamp: [0.66, 0.825], taillampHalf: [0.135, 0.062],
+    intakeHeight: 0.335, intakeHalf: [0.50, 0.052], skirt: 0.262,
+    frontDoor: points([(0.86, 0.34), (0.86, 1.00), (0.34, 1.365), (-0.22, 1.400), (-0.22, 0.34)]),
+    rearDoor: points([(-0.22, 0.34), (-0.22, 1.400), (-0.76, 1.368), (-1.17, 1.06), (-1.08, 0.34)]),
+    bonnetLid: points([(-0.9, 1.20), (0.665, 1.20), (0.590, 1.90), (-0.9, 2.00)]), bonnetAbove: 0.72,
+    bootLid: points([(-0.9, -1.56), (0.610, -1.56), (0.610, -2.06), (-0.9, -2.11)]),
+    flap: [-1.62, 0.850], mirror: [0.78, 0.985], handles: [-0.08, -0.90], handleHeight: 0.885,
+    frontPlate: 0.475, rearPlate: 0.655)
+
+  static let suv = CarShape(
+    frontAxle: 1.36, rearAxle: -1.30, wheelRadius: 0.385, archRadius: 0.445, track: 0.800, tyreWidth: 0.245, sill: 0.270,
+    halfWidth: 0.935, waist: 0.73, waistReach: 0.52, nose: 2.10, tail: 2.08, corner: 0.42,
+    deck: 1.140, deckRise: 0.008, bonnetDrop: 0.14, bonnetStart: 0.90, bonnetEnd: 2.15,
+    screen: Slope(point: [1.13, 1.10], normal: [0.660, 0.751], bulge: 0.12),
+    back: Slope(point: [-1.95, 1.12], normal: [-0.930, 0.368], bulge: 0.08),
+    lean: 0.845, leanHeight: 1.12, leanSlope: 0.22, roof: 1.770, roofPeak: -0.30, roofCurve: 0.028,
+    cabinBack: -1.93, cabinFloor: 0.92, spineBack: -1.30, spineFront: 1.30, spineHeight: 0.76,
+    sideWindows: [
+      points([(0.84, 1.160), (0.40, 1.610), (-0.12, 1.645), (-0.12, 1.160)]),
+      points([(-0.20, 1.160), (-0.20, 1.645), (-1.02, 1.630), (-1.02, 1.160)]),
+      points([(-1.10, 1.160), (-1.10, 1.625), (-1.56, 1.595), (-1.70, 1.230), (-1.64, 1.160)]),
+    ],
+    windscreen: points([(-0.9, 1.150), (0.690, 1.155), (0.580, 1.645), (-0.9, 1.665)]),
+    rearGlass: points([(-0.9, 1.220), (0.645, 1.220), (0.565, 1.610), (-0.9, 1.630)]),
+    windscreenFrom: 0.25, rearGlassTo: -0.9,
+    headlamp: [0.66, 0.905], headlampHalf: [0.175, 0.064], taillamp: [0.755, 1.020], taillampHalf: [0.072, 0.130],
+    intakeHeight: 0.525, intakeHalf: [0.52, 0.078], skirt: 0.405,
+    frontDoor: points([(0.89, 0.46), (0.89, 1.16), (0.40, 1.670), (-0.16, 1.700), (-0.16, 0.46)]),
+    rearDoor: points([(-0.16, 0.46), (-0.16, 1.700), (-1.06, 1.680), (-1.09, 1.20), (-0.98, 0.46)]),
+    bonnetLid: points([(-0.9, 1.20), (0.710, 1.20), (0.660, 1.87), (-0.9, 1.95)]), bonnetAbove: 0.90,
+    tailDoor: points([(-0.9, 0.660), (0.580, 0.660), (0.620, 1.18), (0.600, 1.680), (-0.9, 1.700)]),
+    flap: [-1.68, 0.980], mirror: [0.80, 1.150], handles: [-0.02, -0.90], handleHeight: 1.040,
+    frontPlate: 0.690, rearPlate: 0.860, cladding: true, roofRails: true, glassDetail: 0.100, taillampTo: -1.72, slices: 40)
+
+  static let pickup = CarShape(
+    frontAxle: 1.55, rearAxle: -1.50, wheelRadius: 0.390, archRadius: 0.450, track: 0.810, tyreWidth: 0.250, sill: 0.300,
+    halfWidth: 0.945, waist: 0.74, waistReach: 0.52, nose: 2.28, tail: 2.38, corner: 0.32,
+    deck: 1.135, deckRise: 0.0, bonnetDrop: 0.13, bonnetStart: 1.05, bonnetEnd: 2.35,
+    screen: Slope(point: [1.30, 1.10], normal: [0.660, 0.751], bulge: 0.12),
+    back: Slope(point: [-0.75, 1.15], normal: [-0.985, 0.170], bulge: 0.04),
+    lean: 0.855, leanHeight: 1.12, leanSlope: 0.22, roof: 1.790, roofPeak: 0.0, roofCurve: 0.030,
+    cabinBack: -0.84, cabinFloor: 0.92, spineBack: -1.60, spineFront: 1.45, spineHeight: 0.76,
+    sideWindows: [
+      points([(1.02, 1.160), (0.57, 1.630), (0.10, 1.665), (0.10, 1.160)]),
+      points([(0.02, 1.160), (0.02, 1.665), (-0.54, 1.650), (-0.56, 1.160)]),
+    ],
+    windscreen: points([(-0.9, 1.150), (0.700, 1.155), (0.590, 1.665), (-0.9, 1.685)]),
+    rearGlass: points([(-0.9, 1.270), (0.620, 1.270), (0.585, 1.610), (-0.9, 1.630)]),
+    windscreenFrom: 0.4, rearGlassTo: -0.4,
+    headlamp: [0.67, 0.915], headlampHalf: [0.165, 0.074], taillamp: [0.800, 0.910], taillampHalf: [0.055, 0.145],
+    intakeHeight: 0.570, intakeHalf: [0.55, 0.108], skirt: 0.425,
+    frontDoor: points([(1.07, 0.48), (1.07, 1.16), (0.57, 1.690), (0.06, 1.720), (0.06, 0.48)]),
+    rearDoor: points([(0.06, 0.48), (0.06, 1.720), (-0.61, 1.705), (-0.64, 0.48)]),
+    bonnetLid: points([(-0.9, 1.40), (0.715, 1.40), (0.680, 2.04), (-0.9, 2.12)]), bonnetAbove: 0.90,
+    tailDoor: points([(-0.9, 0.720), (0.690, 0.720), (0.690, 1.060), (-0.9, 1.060)]),
+    flap: [-0.98, 0.960], mirror: [0.96, 1.150], handles: [0.19, -0.50], handleHeight: 1.040,
+    frontPlate: 0.720, rearPlate: 0.830, cladding: true,
+    bed: LoadBed(outline: points([(-0.76, -0.99), (0.76, -0.99), (0.76, -2.22), (-0.76, -2.22)]), floor: 0.86), glassDetail: 0.095, slices: 41)
+
+  static let van = CarShape(
+    frontAxle: 1.52, rearAxle: -1.40, wheelRadius: 0.360, archRadius: 0.420, track: 0.800, tyreWidth: 0.230, sill: 0.250,
+    halfWidth: 0.935, waist: 0.74, waistReach: 0.58, nose: 2.22, tail: 2.22, corner: 0.34,
+    deck: 1.100, deckRise: 0.0, bonnetDrop: 0.20, bonnetStart: 1.40, bonnetEnd: 2.25,
+    screen: Slope(point: [1.80, 1.08], normal: [0.810, 0.586], bulge: 0.14),
+    back: Slope(point: [-2.16, 1.12], normal: [-0.995, 0.100], bulge: 0.04),
+    lean: 0.885, leanHeight: 1.10, leanSlope: 0.12, roof: 2.020, roofPeak: -0.40, roofCurve: 0.012,
+    cabinBack: -2.17, cabinFloor: 0.92, spineBack: -1.45, spineFront: 1.40, spineHeight: 0.92,
+    sideWindows: [
+      points([(1.55, 1.160), (1.12, 1.770), (0.56, 1.810), (0.56, 1.160)]),
+      points([(0.46, 1.160), (0.46, 1.810), (-0.66, 1.810), (-0.66, 1.160)]),
+      points([(-0.76, 1.160), (-0.76, 1.810), (-1.86, 1.800), (-1.86, 1.160)]),
+    ],
+    windscreen: points([(-0.9, 1.155), (0.725, 1.160), (0.665, 1.790), (-0.9, 1.830)]),
+    rearGlass: points([(-0.9, 1.240), (0.660, 1.240), (0.640, 1.750), (-0.9, 1.770)]),
+    windscreenFrom: 0.9, rearGlassTo: -1.6,
+    headlamp: [0.67, 0.845], headlampHalf: [0.155, 0.082], taillamp: [0.800, 1.050], taillampHalf: [0.055, 0.245],
+    intakeHeight: 0.470, intakeHalf: [0.52, 0.064], skirt: 0.365,
+    frontDoor: points([(1.63, 0.42), (1.63, 1.14), (1.13, 1.855), (0.51, 1.890), (0.51, 0.42)]),
+    rearDoor: points([(0.51, 0.42), (0.51, 1.890), (-0.71, 1.890), (-0.71, 0.42)]),
+    bonnetLid: points([(-0.9, 1.86), (0.700, 1.86), (0.620, 2.10), (-0.9, 2.15)]), bonnetAbove: 0.80,
+    tailDoor: points([(-0.9, 0.560), (0.680, 0.560), (0.700, 1.830), (-0.9, 1.850)]), splitTail: true,
+    flap: [-1.82, 0.990], mirror: [1.45, 1.150], handles: [0.63, 0.38], handleHeight: 1.030,
+    frontPlate: 0.660, rearPlate: 0.800, glassDetail: 0.115, taillampTo: -1.98, slices: 41)
+}

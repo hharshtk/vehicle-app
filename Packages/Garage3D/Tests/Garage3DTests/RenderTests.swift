@@ -4,6 +4,7 @@ import Foundation
 import ImageIO
 import Metal
 import Testing
+import VehicleCore
 import UniformTypeIdentifiers
 @testable import Garage3D
 
@@ -127,6 +128,15 @@ struct RenderTests {
       ("glass", Orbit(yaw: 2.0, pitch: 0.2, zoom: 1.8)), ("close", Orbit(yaw: -0.62, pitch: 0.16, zoom: 2.4)),
     ] {
       try await Picture.of(.init(look: look(plate: "KA 01 AB 1234"), orbit: orbit, headlights: name == "close" ? 1 : 0)).keep(name)
+    }
+    for type in BodyType.allCases {
+      print(type.rawValue, VehicleParts.make(type).triangleCount, "triangles")
+      for (name, orbit) in [
+        ("hero", Orbit.hero), ("side", Orbit(yaw: .pi / 2, pitch: 0.05, zoom: 1)), ("rear", Orbit(yaw: .pi + 0.6, pitch: 0.25, zoom: 1)),
+      ] {
+        let look = VehicleLook(type: type, paint: RGB(hex: "#C8102E")!, plate: "KA 01 AB 1234")
+        try await Picture.of(.init(look: look, orbit: orbit), width: 786, height: 600).keep("\(type.rawValue)-\(name)")
+      }
     }
     for paint in Paint.allCases {
       try await Picture.of(.init(look: look(paint.rgb.hex, plate: "KA 01 AB 1234")), width: 786, height: 600).keep("paint-\(paint.rawValue)")

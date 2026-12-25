@@ -6,7 +6,7 @@ import simd
 @testable import Garage3D
 
 @Suite struct ShapeTests {
-  private static let car = VehicleParts.make(.hatchback)!
+  private static let car = VehicleParts.make(.hatchback)
 
   @Test func theHatchbackHasEveryPartOfTheContract() {
     let parts = Self.car
@@ -101,7 +101,12 @@ import simd
     await #expect(throws: (any Error).self) { try await VehicleModel(.hatchback, contentsOf: file) }
   }
 
-  @Test func otherBodyTypesKeepTheirDrawing() {
-    for type in BodyType.allCases where type != .hatchback { #expect(!VehicleParts.isAvailable(type)) }
+  @Test(arguments: BodyType.allCases) func everyBodyTypeHasAModel(type: BodyType) {
+    let parts = VehicleParts.make(type)
+    let names = Set(parts.surfaces.keys).union(parts.wheels.keys).union(parts.plates.keys)
+    #expect(names.isSuperset(of: PartName.required(for: type)))
+    #expect(parts.triangleCount <= 60_000, "\(parts.triangleCount) triangles")
+    // Both plates, so the number shows from the front and the back.
+    #expect(Set(parts.plates.keys) == [.frontPlate, .rearPlate])
   }
 }

@@ -66,3 +66,34 @@ extension VehicleParts.Wheel {
     Self(axle: axle * Point3(-1, 1, 1), radius: radius, surfaces: surfaces.mapValues(\.mirrored))
   }
 }
+
+extension VehicleParts.Wheel {
+  /// The narrow wheel of a motorcycle or scooter, seen from both sides: a round tyre, a rim and six spokes.
+  static func spoked(axle: Point3, radius: Float, width: Float) -> Self {
+    let (rimRadius, half) = (radius * 0.70, width / 2)
+    let shoulder = min(half * 0.95, radius * 0.22)
+    var tyre: [Point2] = [Point2(-half * 0.70, rimRadius * 0.97)]
+    for (side, turn) in [(Float(-1), 0..<9), (Float(1), 0..<9)] {
+      for step in turn {
+        let angle = Float(side < 0 ? step : 8 - step) / 8 * .pi / 2
+        tyre.append(Point2(side * (half - shoulder + shoulder * cos(angle)), radius - shoulder + shoulder * sin(angle)))
+      }
+    }
+    tyre.append(Point2(half * 0.70, rimRadius * 0.97))
+    let ring: [Point2] = [
+      Point2(-half * 0.55, rimRadius * 0.85), Point2(-half * 0.72, rimRadius * 0.93), Point2(-half * 0.60, rimRadius),
+      Point2(half * 0.60, rimRadius), Point2(half * 0.72, rimRadius * 0.93), Point2(half * 0.55, rimRadius * 0.85),
+      Point2(-half * 0.55, rimRadius * 0.85),
+    ]
+    var rim = Mesh.turned(ring, segments: 48, sharpness: 0.3)
+    for spoke in 0..<6 {
+      let angle = Float(spoke) / 6 * 2 * .pi
+      rim.append(Mesh.tube([.zero, Point3(0, cos(angle), sin(angle)) * rimRadius * 0.87], radius: radius * 0.035, segments: 8))
+    }
+    var hub = Mesh.tube([[-half * 0.75, 0, 0], [half * 0.75, 0, 0]], radius: rimRadius * 0.17, segments: 24)
+    // A brake disc behind the spokes.
+    hub.append(Mesh.tube([[half * 0.28, 0, 0], [half * 0.34, 0, 0]], radius: rimRadius * 0.42, segments: 32))
+    return Self(
+      axle: axle, radius: radius, surfaces: [.rubber: Mesh.turned(tyre, segments: 48, sharpness: 0.5), .rim: rim, .hub: hub])
+  }
+}

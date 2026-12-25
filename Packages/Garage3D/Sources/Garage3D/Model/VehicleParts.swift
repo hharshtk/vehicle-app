@@ -68,10 +68,17 @@ struct VehicleParts: Sendable {
     return fixed.reduce(0) { $0 + $1.triangleCount }
   }
 
-  /// `nil` until a body type has its own shape. It is then shown as a drawing.
-  static func make(_ type: BodyType) -> VehicleParts? { type == .hatchback ? .hatchback() : nil }
-
-  static func isAvailable(_ type: BodyType) -> Bool { type == .hatchback }
+  static func make(_ type: BodyType) -> VehicleParts {
+    switch type {
+    case .hatchback: car(.hatchback)
+    case .sedan: car(.sedan)
+    case .suv: car(.suv)
+    case .pickup: car(.pickup)
+    case .van: car(.van)
+    case .motorcycle: motorcycle()
+    case .scooter: scooter()
+    }
+  }
 
   mutating func add(_ mesh: Mesh, _ finish: Finish, to part: PartName) {
     surfaces[part, default: [:]][finish, default: Mesh()].append(mesh)

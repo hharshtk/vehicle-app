@@ -20,7 +20,7 @@ final class Studio {
   private var shown: (paint: RGB, plate: String, headlights: Double)?
   let device = MTLCreateSystemDefaultDevice()
 
-  /// Builds the model off the main thread. `false` when this device or body type has no 3D, and the drawing stays.
+  /// Builds the model off the main thread. `false` when this device has no 3D, and the drawing stays.
   func prepare(_ type: BodyType) async -> Bool {
     if model?.type == type { return true }
     if let loading, loading.type == type { return await loading.task.value }
@@ -33,7 +33,7 @@ final class Studio {
   }
 
   private func load(_ type: BodyType) async -> Bool {
-    guard device != nil, VehicleModel.isAvailable(type) else { return false }
+    guard device != nil else { return false }
     do {
       let renderer: RealityRenderer
       if let known = self.renderer { renderer = known } else { renderer = try await makeRenderer() }

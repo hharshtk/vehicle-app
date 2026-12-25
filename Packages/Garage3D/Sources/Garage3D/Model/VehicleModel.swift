@@ -22,8 +22,6 @@ final class VehicleModel {
     bundle.url(forResource: "Car_\(type.rawValue)", withExtension: "usdz")
   }
 
-  static func isAvailable(_ type: BodyType) -> Bool { VehicleParts.isAvailable(type) || file(for: type) != nil }
-
   static func load(_ type: BodyType) async throws -> VehicleModel {
     if let file = file(for: type), let model = try? await VehicleModel(type, contentsOf: file) { return model }
     return try await VehicleModel(building: type)
@@ -32,7 +30,7 @@ final class VehicleModel {
   // MARK: Built in code
 
   private init(building type: BodyType) async throws {
-    guard let parts = await Self.parts(type) else { throw CocoaError(.featureUnsupported) }
+    let parts = await Self.parts(type)
     self.type = type
     root = Entity()
     root.name = "Vehicle"
@@ -56,7 +54,7 @@ final class VehicleModel {
     size = root.visualBounds(relativeTo: root).extents
   }
 
-  @concurrent private static func parts(_ type: BodyType) async -> VehicleParts? { VehicleParts.make(type) }
+  @concurrent private static func parts(_ type: BodyType) async -> VehicleParts { VehicleParts.make(type) }
 
   /// One mesh with a slot for each material.
   @concurrent nonisolated private static func mesh(_ finishes: [Finish], _ surfaces: [Finish: Mesh]) async throws -> MeshResource {

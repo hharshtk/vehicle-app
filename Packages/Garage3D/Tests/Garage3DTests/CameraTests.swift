@@ -56,7 +56,7 @@ import simd
   }
 
   @Test func platesAreTouchedOnlyWhereTheyShow() throws {
-    let plates = try #require(VehicleParts.make(.hatchback)).plates
+    let plates = VehicleParts.make(.hatchback).plates
     let front = try #require(plates[.frontPlate])
     let rear = try #require(plates[.rearPlate])
     let slack = Point2(0.05, 0.05)

@@ -19,7 +19,7 @@ public struct ModelStage: VehicleStage {
   private var onTap: (() -> Void)?
   private var onPlate: (() -> Void)?
 
-  public static func canShow(_ type: BodyType) -> Bool { VehicleModel.isAvailable(type) }
+  public static func canShow(_ type: BodyType) -> Bool { true }
 
   public init(_ look: VehicleLook, headlights: Double, control: StageControl) {
     (self.look, self.headlights, self.control) = (look, headlights, control)
