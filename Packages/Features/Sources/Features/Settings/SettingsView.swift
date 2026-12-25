@@ -42,8 +42,8 @@ struct SettingsView: View {
         }
         BackupSection()
         DataSection()
-        #if DEBUG && targetEnvironment(simulator)
-          DebugSection()
+        #if DEBUG
+          DeveloperSection()
         #endif
       }
       .contentMargins(.top, Spacing.xs, for: .scrollContent)
@@ -184,25 +184,3 @@ private struct DataSection: View {
     }
   }
 }
-
-#if DEBUG && targetEnvironment(simulator)
-  /// Not on a phone: the sample vehicles would end up between the owner's own.
-  private struct DebugSection: View {
-    @Environment(GarageModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-      Section {
-        Button("Load sample garage") {
-          Task {
-            await model.save(SampleGarage.usual(now: model.context.moment, region: model.context.region))
-            dismiss()
-          }
-        }
-        NavigationLink("Colours, type and motion") { TokenGalleryView() }
-      } header: {
-        Text(verbatim: "Debug builds only")
-      }
-    }
-  }
-#endif

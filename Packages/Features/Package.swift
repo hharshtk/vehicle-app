@@ -17,6 +17,8 @@ let package = Package(
       name: "Features",
       dependencies: [
         .product(name: "VehicleCore", package: "VehicleCore"),
+        // Empty in release builds.
+        .product(name: "GarageFixtures", package: "VehicleCore"),
         .product(name: "VehicleData", package: "VehicleData"),
         .product(name: "DesignSystem", package: "DesignSystem"),
         .product(name: "Garage3D", package: "Garage3D"),

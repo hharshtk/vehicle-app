@@ -1,6 +1,9 @@
 import Foundation
 import VehicleCore
 import VehicleData
+#if DEBUG
+  import GarageFixtures
+#endif
 
 extension GarageModel {
   /// The model the app starts with, on the owner's own database. Call it while the app starts, so a tapped
@@ -25,30 +28,25 @@ extension GarageModel {
   #if DEBUG
     /// Tests and screenshots start from a known garage, never from the owner's.
     ///
-    /// `-garage sample`, `large`, `gaps` (what cannot be measured), `one` (one fill-up), `new` (only a vehicle) and `empty` live only in memory. `-garage disk` is kept between launches, and
-    /// `-reset YES` empties it first. `-pumps` and `-location` choose what the map finds, see `StationServices`.
+    /// `-garage` takes the ID of a `FixtureScenario`, such as `sample`, `gaps` or `empty`, and `-seed` other figures for it.
+    /// Those live only in memory. `-garage disk` is kept between launches, and `-reset YES` empties it first. `-pumps` and
+    /// `-location` choose what the map finds, see `StationServices`.
     private static func debugLaunch() -> GarageModel? {
       let arguments = UserDefaults.standard
-      guard let garage = arguments.string(forKey: "garage"), let defaults = UserDefaults(suiteName: "debug-\(garage)") else { return nil }
-      let folder = URL.temporaryDirectory.appending(path: "debug-garage")
-      let startsOver = garage != "disk" || arguments.bool(forKey: "reset")
-      if startsOver { defaults.removePersistentDomain(forName: "debug-\(garage)") }
+      guard let garage = arguments.string(forKey: "garage") else { return nil }
+      if garage != "disk" {
+        guard let scenario = FixtureScenario.named(garage) else {
+          preconditionFailure("No scenario called \(garage). There are: \(FixtureScenario.all.map(\.id).joined(separator: ", "))")
+        }
+        let seed = arguments.string(forKey: "seed").flatMap { UInt64($0) } ?? FixtureOptions.defaultSeed
+        return .fixture(scenario, seed: seed, name: garage, notifications: SystemReminderQueue(), stations: .fromLaunchArguments)
+      }
 
-      let context = AppContext()
-      return GarageModel(context: context, preferences: Preferences(defaults), stations: .fromLaunchArguments) {
-        if garage == "disk" {
-          if startsOver { try? FileManager.default.removeItem(at: folder) }
-          return try SQLiteGarageStore.open(at: folder.appending(path: "garage.sqlite"))
-        }
-        let store = try SQLiteGarageStore.inMemory()
-        switch garage {
-        case "sample": try await store.save(SampleGarage.usual(now: context.moment, region: context.region))
-        case "new", "one": try await store.save(SampleGarage.starting(now: context.moment, region: context.region, fills: garage == "one" ? 1 : 0))
-        case "gaps": try await store.save(SampleGarage.gaps(now: context.moment, region: context.region))
-        case "large": try await store.save(SampleGarage.large(now: context.moment, region: context.region))
-        default: break
-        }
-        return store
+      let folder = URL.temporaryDirectory.appending(path: "debug-garage")
+      let startsOver = arguments.bool(forKey: "reset")
+      return GarageModel(preferences: .suite("debug-disk", isEmptied: startsOver), stations: .fromLaunchArguments) {
+        if startsOver { try? FileManager.default.removeItem(at: folder) }
+        return try SQLiteGarageStore.open(at: folder.appending(path: "garage.sqlite"))
       }
     }
   #endif

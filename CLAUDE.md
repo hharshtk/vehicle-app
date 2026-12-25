@@ -23,6 +23,7 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 - `scripts/build.sh [Debug|Release]` builds the app for the simulator. Run one at a time: they share a build folder. Release treats warnings as errors.
 - `scripts/install.sh` builds the app, installs it over the old version on the owner's iPhone and opens it. Never uninstall the app: that erases the owner's entries.
 - `scripts/screenshots.sh <folder>` takes light, dark and largest-text screenshots. `SIMULATOR="iPhone Duo"` picks another device. Leave simulators the owner has running alone.
+  `GARAGE=overdue` takes them of another scenario.
 - `cd Packages/Garage3D && RENDER_TO=<folder> swift test --filter gallery` draws the 3D vehicle from every side and in every paint, on the Mac in seconds. Look at these before a simulator.
 - Logs go to `build/`, which git ignores.
 - The app name, bundle ID and team ID live only in `Config/App.xcconfig`.
@@ -62,6 +63,15 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 - Odometer readings rise with their dates. On a conflict, explain it and offer "Fix the reading" or "Odometer was replaced".
 - Delete shows Undo for 5 seconds. Deleting a vehicle asks first and suggests archiving.
 - Document numbers are masked on screen and never appear in notifications, widgets or logs.
+
+## Made-up entries
+
+- `GarageFixtures` (a target in `Packages/VehicleCore`, Foundation only) makes every made-up garage: `FixtureScenario.overdue.make(options)`. The options are the moment, the region and a seed; the same ones always give the same records and IDs.
+- A new scenario is a `static let` in `GarageFixtures/Scenarios`, listed in `FixtureScenario.all`. Developer Tools, `-garage <id>`, previews and the tests that check every scenario then have it. Build it only with the methods of `FixtureBuilder`: a `UUID()` or `Date()` of your own would differ each time.
+- `Fixture.problems()` finds broken links, readings that fall, wrong totals and dates in the future. A scenario that needs a mistake names it in `expectedProblems`.
+- Use it as `GaragePreview(.overdue) { DueView() }` in previews, `GarageModel.fixture(.overdue)` in `FeaturesTests`, `app.launch(garage: "overdue")` in UI tests, and Settings, Developer Tools by hand. `sample` is the one for screenshots, so keep its figures.
+- Developer Tools fill the test garage: `TestGarage`, a second `GarageModel` with its own file, preferences and silent reminders. The owner's iPhone runs debug builds with real entries, so development code must never write to `Garage/garage.sqlite`.
+- Everything here is inside `#if DEBUG`. `scripts/build.sh Release` fails if any of it is in the app.
 
 ## Calculations
 

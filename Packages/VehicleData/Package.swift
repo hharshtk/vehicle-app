@@ -17,7 +17,10 @@ let package = Package(
         .product(name: "SQLiteData", package: "sqlite-data"),
       ]
     ),
-    .testTarget(name: "VehicleDataTests", dependencies: ["VehicleData"], resources: [.copy("Fixtures")]),
+    .testTarget(
+      name: "VehicleDataTests", dependencies: ["VehicleData", .product(name: "GarageFixtures", package: "VehicleCore")],
+      resources: [.copy("Fixtures")]
+    ),
   ],
   swiftLanguageModes: [.v6]
 )

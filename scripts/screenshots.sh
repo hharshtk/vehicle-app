@@ -7,12 +7,14 @@
 # ARGS="-select Hill" (a chosen pump), "-pumps none|offline|slow|long" or "-location refused|approximate|unavailable".
 # APPEARANCE is light, dark or both (default). TAG goes into the file names. SIZE is a text size such as accessibility-extra-extra-extra-large.
 # SIMULATOR picks a device, and DISPLAY_ID one of two displays, such as on iPhone Duo (1 is the outer one).
+# GARAGE picks another scenario than sample, such as overdue or history, and SEED other figures for it.
 # A simulator this script starts is shut down again, unless KEEP=1.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 
 out="${1:?Give an output folder}"; shift
 mkdir -p "$out"
+garage="${GARAGE:-sample}${SEED:+ -seed $SEED}"
 app="$BUILD/DerivedData/Build/Products/Debug-iphonesimulator/VehicleApp.app"
 bundle="$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
 
@@ -20,14 +22,14 @@ arguments() {
   local screen="${1%@*}"
   case "$screen" in
     first-run) echo "-garage empty" ;;
-    garage) echo "-garage sample" ;;
-    explore) echo "-garage sample -explore YES" ;;
-    garage-*) echo "-garage sample -vehicle ${screen#garage-}" ;;
-    log | stats | due) echo "-garage sample -tab $screen" ;;
-    raw-log) echo "-garage sample -tab log -log raw" ;;
-    open-*) echo "-garage sample -tab due -open ${screen#open-}" ;;
-    picker) echo "-garage sample -sheet fuel -choosing YES" ;;
-    *) echo "-garage sample -sheet $screen" ;;
+    garage) echo "-garage $garage" ;;
+    explore) echo "-garage $garage -explore YES" ;;
+    garage-*) echo "-garage $garage -vehicle ${screen#garage-}" ;;
+    log | stats | due) echo "-garage $garage -tab $screen" ;;
+    raw-log) echo "-garage $garage -tab log -log raw" ;;
+    open-*) echo "-garage $garage -tab due -open ${screen#open-}" ;;
+    picker) echo "-garage $garage -sheet fuel -choosing YES" ;;
+    *) echo "-garage $garage -sheet $screen" ;;
   esac
   [ "$screen" = "$1" ] || echo "-scroll ${1#*@}"
 }

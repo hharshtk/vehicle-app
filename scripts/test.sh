@@ -17,7 +17,7 @@ failed=0
 for i in "${!packages[@]}"; do
   log="$BUILD/test-${packages[$i]}.log"
   if wait "${pids[$i]}"; then
-    echo "✓ ${packages[$i]}: $(grep -Eo 'Test run with [0-9]+ tests?' "$log" | tail -1)"
+    echo "✓ ${packages[$i]}: $(grep -Eo 'Test run with [0-9]+' "$log" | awk '{ n += $4 } END { print n }') tests passed"
   else
     failed=1
     echo "✗ ${packages[$i]}: see $log"

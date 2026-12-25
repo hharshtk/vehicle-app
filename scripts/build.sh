@@ -10,6 +10,15 @@ if xcodebuild -project "$ROOT/VehicleApp.xcodeproj" -scheme VehicleApp -configur
   -destination "generic/platform=iOS Simulator" -derivedDataPath "$BUILD/DerivedData" \
   -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates ARCHS=arm64 build > "$log" 2>&1; then
   echo "✓ $configuration build, $(grep -c 'warning:' "$log" || true) warnings"
+  if [ "$configuration" = Release ]; then
+    # Made-up entries and Developer Tools are for debug builds only.
+    app="$BUILD/DerivedData/Build/Products/Release-iphonesimulator/VehicleApp.app"
+    if grep -rlaE "FixtureScenario|FixtureBuilder|TestGarage|DeveloperTools|Developer Tools" "$app"; then
+      echo "✗ The files above have development code in them."
+      exit 1
+    fi
+    echo "✓ No development code in it"
+  fi
 else
   echo "✗ $configuration build: see $log"
   grep -E "error:" "$log" | sort -u | head -20

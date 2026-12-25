@@ -8,16 +8,27 @@ extension RootView {
 
 /// The whole app. The app target only creates the model and shows this.
 public struct RootView: View {
-  @Environment(\.scenePhase) private var scenePhase
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var model: GarageModel
 
   public init(model: GarageModel) { _model = State(initialValue: model) }
 
+  public var body: some View {
+    #if DEBUG
+      GarageSwitch(own: model) { GarageRoot(model: $0) }
+    #else
+      GarageRoot(model: model)
+    #endif
+  }
+}
+
+private struct GarageRoot: View {
+  @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Bindable var model: GarageModel
+
   private var isFirstRun: Bool { model.vehicles.isEmpty && model.garage.archived.isEmpty }
 
-  public var body: some View {
-    @Bindable var model = model
+  var body: some View {
     ZStack {
       Palette.background.color.ignoresSafeArea()
       switch model.phase {
