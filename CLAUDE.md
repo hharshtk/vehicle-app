@@ -1,4 +1,4 @@
-# Vehicle app: rules for every session
+# Odofill: rules for every session
 
 iPhone app that tracks fuel, mileage, services, documents and recurring payments for any vehicle.
 Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision is unclear, choose what keeps that promise.
@@ -14,7 +14,7 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 4. No placeholder features. A button that does nothing does not ship.
 5. No third-party package beyond those in the brief's Stack section without asking.
 6. Build nothing from the brief's "Later" column, and do not block it either.
-7. Ask the owner for: app name, bundle ID, team ID, prices, 3D and illustration assets, translations, policy and support URLs. Until then use `[APP_NAME]` and `[BUNDLE_ID]`.
+7. The app is called Odofill (chosen by the owner on 25 December 2026). Ask the owner for: bundle ID, team ID, prices, 3D and illustration assets, translations, policy and support URLs. Until then use `[BUNDLE_ID]`.
 
 ## Commands
 

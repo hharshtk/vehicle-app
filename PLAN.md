@@ -1,4 +1,4 @@
-# Plan: [APP_NAME] for iPhone
+# Plan: Odofill for iPhone
 
 Status: **approved on 23 December 2026, with every recommendation in section 1.** The iOS 26 simulator download is left until milestone 2. The live sync trial waits for an Apple team ID.
 The full brief is in [docs/SPEC.md](docs/SPEC.md). Standing rules for every session are in [CLAUDE.md](CLAUDE.md).
@@ -30,7 +30,7 @@ These are the places where the brief is unclear, contradicts itself or would not
 
 | # | Problem | Recommendation | Needed by |
 | --- | --- | --- | --- |
-| 10 | **The Siri example may not work in one breath.** Apple's guidance says shortcut phrases take values known ahead of time, not open-ended ones, so "Log 30 litres at 45,200" is unlikely to be possible as a single phrase. | "Log a fill-up in [APP_NAME]", then Siri asks for litres and odometer, then confirms. In Shortcuts, both can be filled in ahead. I will test the single phrase first. | Milestone 6 |
+| 10 | **The Siri example may not work in one breath.** Apple's guidance says shortcut phrases take values known ahead of time, not open-ended ones, so "Log 30 litres at 45,200" is unlikely to be possible as a single phrase. | "Log a fill-up in Odofill", then Siri asks for litres and odometer, then confirms. In Shortcuts, both can be filled in ahead. I will test the single phrase first. | Milestone 6 |
 | 11 | **When Pro ends, extra vehicles become read-only**, but reminders are "never locked". | Read-only vehicles keep their existing reminders, Due items and export. Only adding and editing entries is paused. | Milestone 7 |
 | 12 | **The ten-second goal has no fair automatic test**, because UI tests do not type like people. | Tests check that a repeat fill needs at most three fields and no scrolling. You time it on your phone. | Milestone 2 |
 

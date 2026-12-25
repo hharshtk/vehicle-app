@@ -1,5 +1,5 @@
 // The owner's values go here and nowhere else.
-APP_NAME = [APP_NAME]
+APP_NAME = Odofill
 // [BUNDLE_ID]: an identifier cannot contain brackets, so this stands in until the owner chooses one.
 BUNDLE_ID = com.example.vehicleapp
 DEVELOPMENT_TEAM =
