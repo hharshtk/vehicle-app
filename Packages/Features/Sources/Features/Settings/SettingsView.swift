@@ -80,7 +80,7 @@ struct SettingsView: View {
     } header: {
       Text("Reminders")
     } footer: {
-      Text("At 9:00 on the day: documents 30, 7 and 1 days before they end, services 14 and 3 days before, payments when they are due.").foregroundStyle(Palette.textSecondary.color)
+      Text("At 9:00 on the day: documents 30, 7 and 1 days before they end, services 14 and 3 days before, payments when they are due, or 3 days before the bank takes them.").foregroundStyle(Palette.textSecondary.color)
     }
     .onChange(of: preferences.reminders) { model.updateReminders() }
   }

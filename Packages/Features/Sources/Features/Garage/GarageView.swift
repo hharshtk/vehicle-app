@@ -142,6 +142,8 @@ private struct GarageContent: View {
       hasNeighbours = true
       // Built now, while nothing moves, so that no swipe has to wait for a model.
       await ModelStage.prepare(model.vehicles.map(\.vehicle.bodyType))
+      // The small picture on the page of a loan.
+      for vehicle in model.vehicles where vehicle.currentLoan != nil { _ = await VehiclePicture.side(vehicle.vehicle.bodyType, paint: vehicle.paint) }
     }
     #if DEBUG
       .onAppear { if UserDefaults.standard.bool(forKey: "explore") { isExploring = true } }
@@ -229,7 +231,7 @@ private struct GarageContent: View {
       if placement.isStacked { Color.clear.frame(height: placement.slot) }
       MileageCard(snapshot: vehicle)
       OdometerRow(snapshot: vehicle)
-      if !vehicle.log.isEmpty || vehicle.nextDue != nil { GarageSummary(snapshot: vehicle) }
+      if !vehicle.log.isEmpty || vehicle.nextDue != nil || vehicle.currentLoan != nil { GarageSummary(snapshot: vehicle) }
     }
     .frame(width: placement.isStacked ? nil : placement.half - Spacing.margin, alignment: .leading)
     .frame(maxWidth: .infinity, minHeight: placement.isStacked ? nil : min(placement.half * 1.3, placement.size.height), alignment: .topLeading)
@@ -468,6 +470,45 @@ private struct GarageSummary: View {
       } else {
         Text("Nothing due").font(.title3.weight(.medium)).foregroundStyle(Palette.textPrimary.color)
       }
+    }
+    if let report = snapshot.currentLoan {
+      loan(report)
+    } else if snapshot.loans.isEmpty, !model.preferences.vehiclesWithoutLoan.contains(snapshot.id) {
+      loanOffer
+    }
+  }
+
+  private var loanOffer: some View {
+    HStack(alignment: .lastTextBaseline, spacing: 0) {
+      Figure(title: "Loan") { router.sheet = .add(.loan) } value: {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+          Text("Add loan").font(.title3.weight(.medium)).foregroundStyle(Palette.textPrimary.color)
+          Image(systemName: "plus").font(.footnote.weight(.semibold)).foregroundStyle(Palette.textSecondary.color)
+        }
+      }
+      .fixedSize()
+      .accessibilityLabel("Add loan")
+      Button("This vehicle has no loan", systemImage: "xmark") { model.preferences.vehiclesWithoutLoan.insert(snapshot.id) }
+        .labelStyle(.iconOnly)
+        .font(.footnote)
+        .buttonStyle(.quiet(Palette.textSecondary))
+    }
+  }
+
+  private func loan(_ report: LoanReport) -> some View {
+    let left = model.format.wholeMoney(report.balance)
+    let steps = LoanClosingStep.allCases.count - report.loan.closingSteps.count
+    return Figure(title: "Loan") { router.sheet = .loan(report.id) } value: {
+      Text(report.isFinished ? String(localized: "Paid off") : String(localized: "\(left) left"))
+        .font(.title3.weight(.medium))
+        .foregroundStyle(Palette.textPrimary.color)
+        .minimumScaleFactor(0.75)
+        .contentTransition(reduceMotion ? .opacity : .numericText())
+        .animation(Motion.count.animation(reduceMotion: reduceMotion), value: left)
+      LoanBar(progress: report.progress).frame(maxWidth: 132)
+      Text(report.isFinished ? String(localized: "\(steps) things left to do") : model.format.loanWords.left(report.openCount))
+        .font(.footnote)
+        .foregroundStyle(report.overdue.isEmpty ? Palette.textSecondary.color : Palette.critical.color)
     }
   }
 }

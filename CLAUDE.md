@@ -54,13 +54,14 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 - Every record has a UUID, `createdAt`, `updatedAt` and `deletedAt`. The JSON export is always complete.
 - A backup (Settings, `GarageBackup`) leaves out deleted records, so it must not link to one either: a new phone refuses the whole file. `withoutLooseEnds` cuts such links; extend it with every new link between records or kind of photo owner. A restore merges by ID: newer entries stay, changed ones go back.
 - Sync limits: no unique constraints except the primary key, no compound keys, foreign keys use only CASCADE, SET NULL or SET DEFAULT, new columns are optional or `NOT NULL ON CONFLICT REPLACE DEFAULT …`, and nothing is renamed or removed after release.
-- Never edit a migration that has shipped; add a new one. `v1` and `v2` have shipped: the owner's iPhone holds real entries in them. `UpdateTests` opens files written by those versions, and installs always update the app in place, never delete it. `SchemaTests` checks the sync rules. Tests that build a `SyncEngine` need a database file, because in-memory databases share one bookkeeping database.
+- Never edit a migration that has shipped; add a new one. `v1`, `v2` and `v3` have shipped: the owner's iPhone holds real entries in them. `UpdateTests` opens files written by those versions, and installs always update the app in place, never delete it. `SchemaTests` checks the sync rules. Tests that build a `SyncEngine` need a database file, because in-memory databases share one bookkeeping database.
 - `OdometerReading` stores only manual readings and odometer replacements. Other readings stay on their entry, and `OdometerTimeline` joins them.
 - `station` is the name of a pump or charger and `stationPlaceID` its Apple Maps place ID. Save no coordinates, addresses or other map data: Apple's terms exempt only the place ID. Names and IDs of stations never go into notifications, widgets or logs.
 - The map is behind `StationSearch` and `LocationSource`. Debug builds with `-garage sample` use fixed pumps; `-pumps live` asks Apple Maps and `-location live` asks iOS. Ask for the location only when the map opens. `MKLocalPointsOfInterestRequest` finds places only about 1.2 km around the middle of its region, so `AppleStationSearch` also searches in words, in quarters where 25 results are not enough.
-- `PaymentRecord` IDs are derived from the payment and period. Do not make them random.
+- `PaymentRecord` IDs are derived from the payment and period, and those of a `LoanEntry` instalment from the loan and month. Do not make them random.
 - SQLiteData erases local data on iCloud sign-out unless a `SyncEngineDelegate` overrides it. Always override it.
 - Odometer readings rise with their dates. On a conflict, explain it and offer "Fix the reading" or "Odometer was replaced".
+- `Loan` and `LoanEntry` arrived with migration `v3`. A backup is version 2 only when it has a loan, so older versions of the app can still read the others.
 - Delete shows Undo for 5 seconds. Deleting a vehicle asks first and suggests archiving.
 - Document numbers are masked on screen and never appear in notifications, widgets or logs.
 
@@ -90,6 +91,7 @@ Screens ask `VehicleAnalysis` in `VehicleCore` for every figure.
 11. Recurring dates clamp to short months, then return to the anchor day.
 12. L/100 km is better when lower. Trends, arrows and "best tank" must respect that.
 13. The Log opens on Journey (`Journey` in `VehicleCore`): one vehicle, the one on stage, from refill to refill. It takes mileage and cost from the segments of `MileageReport` and never works them out again. A leg without a trustworthy figure says why (`Journey.Gap`) and its line is dashed when something is missing. Both readings of an odometer conflict count as doubtful. A tank is compared with up to five tanks before it, and only a change of 5% or more is shown. A filter hides rows and never changes figures: two refills with a hidden one between them have no leg, and the months go. The distance of a month is the estimate Stats uses.
+14. A loan is kept apart: `Loan` and `LoanEntry` are no expenses, so an instalment never reaches spending, Stats, the Log or cost per km. Say so where a total could be misread. Screens ask `LoanReport` for every figure. Interest is counted by the month in whole minor units, so what is left is an estimate until a `balance` entry matches it with the bank. An automatic instalment counts as paid on its day, is never overdue, shows in Due without a button and is left out of "Next due" in Garage. `LoanWords` says EMI in India and its neighbours and "payment" elsewhere.
 
 The required test cases are in the brief under "Calculation rules". All of them must stay green.
 

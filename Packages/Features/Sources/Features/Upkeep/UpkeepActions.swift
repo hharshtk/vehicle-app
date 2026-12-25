@@ -3,11 +3,14 @@ import Foundation
 import SwiftUI
 import VehicleCore
 
-/// A document, service plan or recurring payment, looked up fresh each time so an edit shows at once.
+/// A document, service plan, recurring payment or loan, looked up fresh each time so an edit shows at once.
 enum Upkeep: Hashable {
   case document(UUID)
   case plan(UUID)
   case payment(UUID)
+  case loan(UUID)
+  /// Every instalment of a loan.
+  case loanSchedule(UUID)
 }
 
 extension DueItem {
@@ -16,8 +19,12 @@ extension DueItem {
     case .service(let plan, _): .plan(plan.id)
     case .document(let document): .document(document.id)
     case .payment(let payment, _): .payment(payment.id)
+    case .loan(let report, _): .loan(report.id)
     }
   }
+
+  /// The bank takes the money, so there is nothing to do.
+  var happensByItself: Bool { if case .loan(let report, _) = subject { report.loan.isAutomatic } else { false } }
 }
 
 extension GarageModel {

@@ -28,6 +28,10 @@ struct BackupTests {
       vehicleID: vehicle.id, payee: "Ravi", category: .cleaning, amount: Money(500, "INR"),
       rule: RecurrenceRule(frequency: .monthly, start: CalendarDate("2026-01-31")!, anchorDay: 31))
     let period = payment.nextOpenPeriod([])!
+    let borrowed = Loan(
+      vehicleID: vehicle.id, lender: "Bank \"one\"", principal: Money(800_000, "INR"), instalment: Money(d("16606.68"), "INR"), months: 60,
+      rate: d("9.000001"), calculatedField: .rate, firstDue: CalendarDate("2026-02-28")!, anchorDay: 31, isAutomatic: false,
+      trackedFrom: CalendarDate("2026-03-01")!, closingSteps: [.letter, .insurer], note: "Two keys")
     let paid = payment.pay(period, at: moment(30))
     let document = VehicleDocument(vehicleID: vehicle.id, type: .insurance, number: "PN-1", expiresOn: CalendarDate("2027-01-05"), reminderDays: [60, 1])
     let picture = Attachment(ownerType: .document, ownerID: document.id, fileName: "a.jpg", contentType: "image/jpeg", byteCount: 2_000)
@@ -37,7 +41,9 @@ struct BackupTests {
         ServiceRecordItem(expenseID: service.id, planID: plan.id, item: .custom, customName: "Wipers"),
         OdometerReading(vehicleID: vehicle.id, moment: moment(2), kind: .manual(Distance(d("6600.5"), .miles))),
         OdometerReading(vehicleID: vehicle.id, moment: moment(12), kind: .replacement(oldFinal: Distance(6_900, .miles), newStart: .km(5))),
-        payment, paid.record, paid.expense!, document,
+        payment, paid.record, paid.expense!, document, borrowed,
+        LoanEntry(loanID: borrowed.id, kind: .instalment, on: CalendarDate("2026-03-31")!, amount: borrowed.instalment, period: "2026-03"),
+        LoanEntry(loanID: borrowed.id, kind: .extra, on: CalendarDate("2026-04-02")!, amount: Money(5_000, "INR"), fee: Money(d("59.5"), "INR"), effect: .lower),
       ], picture
     )
   }
@@ -70,11 +76,27 @@ struct BackupTests {
     #expect(after.documents == before.documents)
     #expect(after.payments == before.payments)
     #expect(after.paymentRecords == before.paymentRecords)
+    #expect(before.loans.count == 1)
+    #expect(after.loans == before.loans)
+    #expect(before.loanEntries.count == 2)
+    #expect(after.loanEntries == before.loanEntries)
     #expect(after.categories == before.categories)
     #expect(after.attachments == before.attachments)
     let picture = try #require(after.attachments.first)
     let file = try await new.file(of: picture.id)
     #expect(file == photo)
+  }
+
+  /// Older versions of the app read version 1 and would silently leave loans out, so only a garage with a loan needs a newer one.
+  @Test func aGarageWithoutLoansStillWritesTheFirstVersion() async throws {
+    let store = try store()
+    try await store.save([car()])
+    let without = String(decoding: try await backup(of: store), as: UTF8.self)
+    #expect(without.contains(#""version":1"#))
+    #expect(!without.contains("loan"))
+    #expect(throws: Never.self) { try GarageBackup(Data(without.utf8)) }
+    let with = String(decoding: try await backup(of: try await filled()), as: UTF8.self)
+    #expect(with.contains(#""version":2"#))
   }
 
   @Test func theTotalsAreIdentical() async throws {
@@ -145,7 +167,7 @@ struct BackupTests {
     let object = try JSONSerialization.jsonObject(with: data)
     let json = try #require(object as? [String: Any])
     let version = json["version"] as? Int
-    #expect(version == 1)
+    #expect(version == 2)
     let counts = ["vehicles", "energyEntries", "files"].map { name in (json[name] as? [Any] ?? []).count }
     #expect(counts == [2, 2, 1])
     let readings = try #require(json["odometerReadings"] as? [[String: Any]])
@@ -232,7 +254,7 @@ struct BackupTests {
 
   @Test func aBackupOfANewerAppSaysSo() async throws {
     let data = try await backup(of: filled())
-    let newer = String(decoding: data, as: UTF8.self).replacing(#""version":1"#, with: #""version":2"#)
+    let newer = String(decoding: data, as: UTF8.self).replacing(#""version":2"#, with: #""version":3"#)
     #expect(throws: GarageBackup.ReadError.newerVersion) { try GarageBackup(Data(newer.utf8)) }
   }
 

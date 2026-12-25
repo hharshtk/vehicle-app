@@ -94,7 +94,7 @@ private struct KindPicker: View {
           .accessibilityAddTraits(selection == kind ? .isSelected : [])
       }
     }
-    // Five equal columns have no room for larger text. A long press shows the name in large.
+    // Six equal columns have no room for larger text. A long press shows the name in large.
     .dynamicTypeSize(...DynamicTypeSize.xLarge)
     .padding(.horizontal, Spacing.m)
     .padding(.bottom, Spacing.xs)
@@ -127,6 +127,7 @@ private struct KindPicker: View {
     case .service: "Service"
     case .expense: "Expense"
     case .payment: "Payment"
+    case .loan: "Loan"
     case .odometer: "Odometer"
     }
   }
@@ -137,6 +138,7 @@ private struct KindPicker: View {
     case .service: "wrench.and.screwdriver.fill"
     case .expense: "bag.fill"
     case .payment: "arrow.triangle.2.circlepath"
+    case .loan: "banknote.fill"
     case .odometer: "gauge.with.dots.needle.33percent"
     }
   }
@@ -155,6 +157,7 @@ private struct EntryForm: View {
     case .odometer: OdometerEntry(vehicle: vehicle, item: item)
     case .service, .expense: ExpenseEntry(vehicle: vehicle, kind: kind, item: item)
     case .payment: PaymentEntry(vehicle: vehicle)
+    case .loan: LoanTab(vehicle: vehicle)
     }
   }
 }

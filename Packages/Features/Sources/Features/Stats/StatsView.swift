@@ -194,7 +194,7 @@ private struct StatsPage: View {
 }
 
 /// A chart straight on the page, under its name and the one thing it says.
-private struct ChartSection<Content: View>: View {
+struct ChartSection<Content: View>: View {
   let title: LocalizedStringKey
   let finding: String?
   @ViewBuilder let content: Content

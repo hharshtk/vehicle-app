@@ -17,7 +17,7 @@ struct ReminderOffer: View {
           Text(
             isBlocked
               ? "Reminders are on, but iOS does not let this app show them. This list still works."
-              : "A notification at 9:00: 30, 7 and 1 days before a document ends, 14 and 3 days before a service, and on the day of a payment."
+              : "A notification at 9:00: 30, 7 and 1 days before a document ends, 14 and 3 days before a service, on the day of a payment, and 3 days before the bank takes one."
           )
           .font(.footnote)
           .foregroundStyle(Palette.secondaryText.color)

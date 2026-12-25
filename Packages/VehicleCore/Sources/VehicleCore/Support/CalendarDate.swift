@@ -57,6 +57,9 @@ public struct CalendarDate: Hashable, Comparable, Sendable, CustomStringConverti
     Self.clamped(monthIndex: monthIndex + months, day: day)
   }
 
+  /// A day of the same month, or its last one when the month is shorter.
+  public static func day(_ day: Int, inMonthOf date: CalendarDate) -> CalendarDate { clamped(monthIndex: date.monthIndex, day: day) }
+
   public var startOfMonth: CalendarDate { CalendarDate(uncheckedYear: year, month: month, day: 1) }
 
   /// The whole month this day is in. It ends when the next one starts.

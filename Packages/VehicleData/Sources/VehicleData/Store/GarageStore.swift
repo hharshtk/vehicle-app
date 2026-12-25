@@ -20,17 +20,21 @@ public struct GarageContents: Sendable {
   public var documents: [VehicleDocument]
   public var payments: [RecurringPayment]
   public var paymentRecords: [PaymentRecord]
+  public var loans: [Loan]
+  public var loanEntries: [LoanEntry]
   public var categories: [CustomCategory]
   public var attachments: [Attachment]
 
   public init(
     histories: [VehicleHistory] = [], documents: [VehicleDocument] = [], payments: [RecurringPayment] = [],
-    paymentRecords: [PaymentRecord] = [], categories: [CustomCategory] = [], attachments: [Attachment] = []
+    paymentRecords: [PaymentRecord] = [], loans: [Loan] = [], loanEntries: [LoanEntry] = [], categories: [CustomCategory] = [], attachments: [Attachment] = []
   ) {
     self.histories = histories
     self.documents = documents
     self.payments = payments
     self.paymentRecords = paymentRecords
+    self.loans = loans
+    self.loanEntries = loanEntries
     self.categories = categories
     self.attachments = attachments
   }

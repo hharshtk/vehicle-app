@@ -487,6 +487,101 @@ struct PaymentRecordRow: StoredRow, Identifiable {
   }
 }
 
+@Table("loans")
+struct LoanRow: StoredRow, Identifiable {
+  let id: UUID
+  var vehicleID: UUID
+  var lender: String
+  var principalMinorUnits: Int
+  var instalmentMinorUnits: Int
+  var currency: String
+  var months: Int
+  var rate: String
+  var calculatedField: String?
+  var firstDueOn: String
+  var anchorDay: Int
+  var isAutomatic: Bool
+  var trackedFrom: String
+  @Column(as: [String].JSONRepresentation.self)
+  var closingSteps: [String]
+  var note: String
+  var createdAt: Date
+  var updatedAt: Date
+  var deletedAt: Date?
+
+  init(_ loan: Loan) {
+    id = loan.id
+    vehicleID = loan.vehicleID
+    lender = loan.lender
+    principalMinorUnits = loan.principal.minorUnits
+    instalmentMinorUnits = loan.instalment.minorUnits
+    currency = loan.currency.rawValue
+    months = loan.months
+    rate = DecimalText.encode(loan.rate)
+    calculatedField = loan.calculatedField?.rawValue
+    firstDueOn = loan.firstDue.description
+    anchorDay = loan.anchorDay
+    isAutomatic = loan.isAutomatic
+    trackedFrom = loan.trackedFrom.description
+    closingSteps = loan.closingSteps.map(\.rawValue).sorted()
+    note = loan.note
+    createdAt = loan.stamp.createdAt
+    updatedAt = loan.stamp.updatedAt
+    deletedAt = loan.stamp.deletedAt
+  }
+
+  func decoded() throws -> Loan {
+    let currency = Currency(currency)
+    return Loan(
+      id: id, vehicleID: vehicleID, lender: lender, principal: Money(minorUnits: principalMinorUnits, currency: currency),
+      instalment: Money(minorUnits: instalmentMinorUnits, currency: currency), months: months, rate: try DecimalText.decode(rate, "rate"),
+      calculatedField: try calculatedField.map { try decode($0, "calculatedField") }, firstDue: try decodeDate(firstDueOn, "firstDueOn"),
+      anchorDay: anchorDay, isAutomatic: isAutomatic, trackedFrom: try decodeDate(trackedFrom, "trackedFrom"),
+      // A step that a newer version added is no reason to refuse the loan.
+      closingSteps: Set(closingSteps.compactMap(LoanClosingStep.init(rawValue:))), note: note,
+      stamp: Stamp(createdAt: createdAt, updatedAt: updatedAt, deletedAt: deletedAt))
+  }
+}
+
+@Table("loanEntries")
+struct LoanEntryRow: StoredRow, Identifiable {
+  let id: UUID
+  var loanID: UUID
+  var kind: String
+  var paidOn: String
+  var amountMinorUnits: Int
+  var currency: String
+  var feeMinorUnits: Int?
+  var effect: String
+  var period: String?
+  var createdAt: Date
+  var updatedAt: Date
+  var deletedAt: Date?
+
+  init(_ entry: LoanEntry) {
+    id = entry.id
+    loanID = entry.loanID
+    kind = entry.kind.rawValue
+    paidOn = entry.on.description
+    amountMinorUnits = entry.amount.minorUnits
+    currency = entry.amount.currency.rawValue
+    feeMinorUnits = entry.fee?.minorUnits
+    effect = entry.effect.rawValue
+    period = entry.period
+    createdAt = entry.stamp.createdAt
+    updatedAt = entry.stamp.updatedAt
+    deletedAt = entry.stamp.deletedAt
+  }
+
+  func decoded() throws -> LoanEntry {
+    let currency = Currency(currency)
+    return LoanEntry(
+      id: id, loanID: loanID, kind: try decode(kind, "kind"), on: try decodeDate(paidOn, "paidOn"),
+      amount: Money(minorUnits: amountMinorUnits, currency: currency), fee: feeMinorUnits.map { Money(minorUnits: $0, currency: currency) },
+      effect: try decode(effect, "effect"), period: period, stamp: Stamp(createdAt: createdAt, updatedAt: updatedAt, deletedAt: deletedAt))
+  }
+}
+
 @Table("attachments")
 struct AttachmentRow: StoredRow, Identifiable {
   let id: UUID

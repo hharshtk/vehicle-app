@@ -4,11 +4,11 @@ import VehicleCore
 @testable import VehicleData
 
 /// The owner's iPhone holds a database written by an earlier version of the app. Each new version must open it and
-/// keep every record, so `garage-v1.sqlite` and `garage-v2.sqlite` are never written again.
+/// keep every record, so the files `garage-v1.sqlite` to `garage-v3.sqlite` are never written again.
 ///
 /// When a new migration goes onto a phone, add records that use it and write the next file:
-/// `WRITE_GARAGE=<path>/garage-v3.sqlite swift test --filter UpdateTests`
-/// Then merge its write-ahead log, so the one file is complete: `sqlite3 garage-v3.sqlite "pragma wal_checkpoint(TRUNCATE)"`.
+/// `WRITE_GARAGE=<path>/garage-v4.sqlite swift test --filter UpdateTests`
+/// Then merge its write-ahead log, so the one file is complete: `sqlite3 garage-v4.sqlite "pragma wal_checkpoint(TRUNCATE)"`.
 @Suite("Updating the app")
 struct UpdateTests {
   @Test func aDatabaseFromTheFirstVersionKeepsEverything() async throws {
@@ -18,6 +18,20 @@ struct UpdateTests {
   /// Version 2 links a fill-up to its pump in Apple Maps.
   @Test func aDatabaseFromTheSecondVersionKeepsEverything() async throws {
     try await opens("garage-v2", with: Self.records + [Self.linkedFill])
+  }
+
+  /// Version 3 has loans.
+  @Test func aDatabaseFromTheThirdVersionKeepsEverything() async throws {
+    try await opens("garage-v3", with: Self.records + [Self.linkedFill] + Self.loan)
+  }
+
+  @Test func anOldGarageCanGetALoan() async throws {
+    let (store, folder) = try copy(of: "garage-v2")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try await store.save(Self.loan)
+    let contents = try await store.contents()
+    #expect(contents.loans.count == 1)
+    #expect(contents.loanEntries.count == 2)
   }
 
   @Test func anOldFillGetsALinkWithoutLosingAnything() async throws {
@@ -54,6 +68,8 @@ struct UpdateTests {
     #expect(old.documents == new.documents)
     #expect(old.payments == new.payments)
     #expect(old.paymentRecords == new.paymentRecords)
+    #expect(old.loans == new.loans)
+    #expect(old.loanEntries == new.loanEntries)
     #expect(old.categories == new.categories)
     #expect(old.attachments == new.attachments)
     let file = try await store.file(of: Self.id(12))
@@ -73,7 +89,7 @@ struct UpdateTests {
     let path = try #require(ProcessInfo.processInfo.environment["WRITE_GARAGE"])
     try #require(!FileManager.default.fileExists(atPath: path))
     let store = try SQLiteGarageStore.open(at: URL(filePath: path), now: { start })
-    try await store.save(Self.records + [Self.linkedFill], files: [Self.id(12): Self.photo])
+    try await store.save(Self.records + [Self.linkedFill] + Self.loan, files: [Self.id(12): Self.photo])
   }
 
   // MARK: What is in the file: every kind of record, with no field left empty
@@ -96,6 +112,17 @@ struct UpdateTests {
     fill.stationPlaceID = "I63802885C8189B2B"
     return fill
   }()
+
+  private static let loan: [any VehicleRecord] = [
+    Loan(
+      id: id(15), vehicleID: id(1), lender: "Bank", principal: Money(800_000, "INR"), instalment: Money(d("16606.68"), "INR"), months: 60,
+      rate: d("9.000001"), calculatedField: .rate, firstDue: CalendarDate("2026-02-28")!, anchorDay: 31, isAutomatic: true,
+      trackedFrom: CalendarDate("2026-03-01")!, closingSteps: [.letter], note: "Two keys"),
+    LoanEntry(loanID: id(15), kind: .instalment, on: CalendarDate("2026-03-30")!, amount: Money(d("16606.68"), "INR"), period: "2026-03"),
+    LoanEntry(
+      id: id(16), loanID: id(15), kind: .extra, on: CalendarDate("2026-04-02")!, amount: Money(5_000, "INR"), fee: Money(d("59.5"), "INR"),
+      effect: .lower),
+  ]
 
   private static let records: [any VehicleRecord] = [
     Vehicle(

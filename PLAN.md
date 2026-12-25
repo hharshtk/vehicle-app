@@ -159,6 +159,7 @@ I follow the brief's order. Each milestone ends with tests, light and dark scree
 | 8. Release | | App name, policy and support URLs, reviewed translations |
 | 9. 3D garage | **Moved forward on 24 December 2026.** Models are built in Swift instead of a grey placeholder. Step 1, the hatchback, is ready for review: see [the report](docs/reports/milestone-9-step-1.md). Then the other six body types, then finishes, wheel styles and dust | A review of the look |
 | 10. Petrol pumps | **Station maps moved from the Later column into the app on 25 December 2026.** Pumps and chargers nearby, and the pump of a fill-up, with Apple Maps only. The place ID is saved, no other map data. Live fuel prices stay in Later | Your review; the privacy answers for the App Store |
+| 11. Loan | **Built on 25 December 2026**, at your request. Every vehicle can have a loan with a page of its own. An instalment never counts as spending or in the cost per km. Leases and balloon payments are not covered | Your review; a real statement to compare the estimate with |
 
 ## 8. Main risks
 

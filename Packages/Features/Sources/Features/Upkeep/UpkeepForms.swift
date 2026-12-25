@@ -13,6 +13,11 @@ enum UpkeepForm: Identifiable {
   case newPayment(Vehicle)
   case editPayment(RecurringPayment)
   case changeAmount(RecurringPayment, PaymentPeriod)
+  case newLoan(Vehicle, replacing: RecurringPayment? = nil)
+  case editLoan(LoanReport)
+  case payExtra(LoanReport, amount: Money? = nil, isPayoff: Bool = false)
+  case editExtra(LoanReport, LoanEntry)
+  case matchBalance(LoanReport, LoanEntry? = nil)
 
   var id: String {
     switch self {
@@ -25,6 +30,11 @@ enum UpkeepForm: Identifiable {
     case .newPayment: "newPayment"
     case .editPayment(let payment): "editPayment-\(payment.id)"
     case .changeAmount(let payment, _): "changeAmount-\(payment.id)"
+    case .newLoan: "newLoan"
+    case .editLoan(let report): "editLoan-\(report.id)"
+    case .payExtra(let report, _, _): "payExtra-\(report.id)"
+    case .editExtra(_, let entry): "editExtra-\(entry.id)"
+    case .matchBalance(let report, _): "matchBalance-\(report.id)"
     }
   }
 }
@@ -70,6 +80,17 @@ struct UpkeepFormView: View {
             PaymentForm(draft: PaymentDraft(vehicle, editing: payment, context: model.context, format: model.format)).navigationTitle(payment.payee)
           }
         case .changeAmount(let payment, let period): AmountForm(payment: payment, period: period).navigationTitle(payment.payee)
+        case .newLoan(let vehicle, let payment):
+          LoanForm(draft: LoanDraft(vehicle, replacing: payment, context: model.context, format: model.format)).navigationTitle("New loan")
+        case .editLoan(let report):
+          if let vehicle = model.vehicle(report.loan.vehicleID)?.vehicle {
+            LoanForm(draft: LoanDraft(vehicle, editing: report, context: model.context, format: model.format)).navigationTitle(report.loan.name)
+          }
+        case .payExtra(let report, let amount, let isPayoff):
+          ExtraForm(draft: ExtraDraft(report, amount: amount, isPayoff: isPayoff, format: model.format)).navigationTitle(report.loan.name)
+        case .editExtra(let report, let entry):
+          ExtraForm(draft: ExtraDraft(report, editing: entry, format: model.format)).navigationTitle(report.loan.name)
+        case .matchBalance(let report, let entry): BalanceForm(report: report, entry: entry).navigationTitle("Match with the bank")
         }
       }
       .navigationBarTitleDisplayMode(.inline)

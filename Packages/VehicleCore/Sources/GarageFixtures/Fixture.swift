@@ -48,7 +48,7 @@ public struct Fixture: Sendable {
   public var due: [DueItem] {
     DueItem.list(
       histories.filter { $0.vehicle.archivedAt == nil }.map(VehicleAnalysis.init), documents: all(), payments: all(), records: all(),
-      today: options.now.localDate)
+      loans: all(Loan.self).map { LoanReport($0, entries: all(), today: options.now.localDate) }, today: options.now.localDate)
   }
 }
 #endif

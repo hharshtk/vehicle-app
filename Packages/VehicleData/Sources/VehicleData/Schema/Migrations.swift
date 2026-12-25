@@ -15,6 +15,9 @@ enum Migrations {
     migrator.registerMigration("v2") { db in
       for statement in v2 { try #sql("\(raw: statement)").execute(db) }
     }
+    migrator.registerMigration("v3") { db in
+      for statement in v3 { try #sql("\(raw: statement)").execute(db) }
+    }
     try migrator.migrate(database)
   }
 
@@ -239,5 +242,45 @@ enum Migrations {
   /// The pump of a fill-up in Apple Maps. Only the ID: Apple's terms do not allow storing other map data.
   private static let v2: [String] = [
     #"ALTER TABLE "energyEntries" ADD COLUMN "stationPlaceID" TEXT"#
+  ]
+
+  /// Loans, and what was paid on them besides the instalments the bank takes by itself.
+  private static let v3: [String] = [
+    """
+    CREATE TABLE "loans" (
+      \(key),
+      "vehicleID" \(parent("vehicles")),
+      "lender" \(text),
+      "principalMinorUnits" \(zero),
+      "instalmentMinorUnits" \(zero),
+      "currency" \(fallback("USD")),
+      "months" \(zero),
+      "rate" \(decimal),
+      "calculatedField" TEXT,
+      "firstDueOn" \(fallback("1970-01-01")),
+      "anchorDay" INTEGER NOT NULL ON CONFLICT REPLACE DEFAULT 1,
+      "isAutomatic" \(zero),
+      "trackedFrom" \(fallback("1970-01-01")),
+      "closingSteps" \(fallback("[]")),
+      "note" \(text),
+      \(stamps)
+    ) STRICT
+    """,
+    """
+    CREATE TABLE "loanEntries" (
+      \(key),
+      "loanID" \(parent("loans")),
+      "kind" \(fallback("extra")),
+      "paidOn" \(fallback("1970-01-01")),
+      "amountMinorUnits" \(zero),
+      "currency" \(fallback("USD")),
+      "feeMinorUnits" INTEGER,
+      "effect" \(fallback("shorter")),
+      "period" TEXT,
+      \(stamps)
+    ) STRICT
+    """,
+    #"CREATE INDEX "loans_vehicle" ON "loans"("vehicleID")"#,
+    #"CREATE INDEX "loanEntries_loan" ON "loanEntries"("loanID")"#,
   ]
 }

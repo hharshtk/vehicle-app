@@ -143,6 +143,11 @@ public final class GarageModel {
     case .tomorrow: await reminders.postpone(payload, today: context.today)
     case .paid:
       // It may have been paid in the app in the meantime.
+      if let report = loan(payload.subjectID) {
+        guard let line = report.lines.first(where: { $0.period == payload.period && !$0.isPaid }) else { return }
+        await pay(report, line)
+        return await reminders.finishUpdate()
+      }
       guard let payment = payment(payload.subjectID),
         let period = payment.openPeriods(contents.paymentRecords, through: context.today.adding(days: 31)).first(where: { $0.name == payload.period })
       else { return }

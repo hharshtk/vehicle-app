@@ -21,6 +21,7 @@ struct VehicleDetailView: View {
             stage(snapshot)
             VStack(spacing: Spacing.xl) {
               CostSummary(snapshot: snapshot)
+              loans(snapshot)
               plans(snapshot)
               documents(snapshot)
               payments(snapshot)
@@ -59,6 +60,14 @@ struct VehicleDetailView: View {
 
   // MARK: Sections
 
+  private func loans(_ snapshot: VehicleSnapshot) -> some View {
+    DetailSection(title: "Loan", add: "Add loan", empty: "See what is left, when it ends and what paying extra would save.") {
+      form = .newLoan(snapshot.vehicle)
+    } rows: {
+      ForEach(snapshot.loans) { report in LoanRow(report: report) { path.append(.loan(report.id)) } }
+    }
+  }
+
   private func plans(_ snapshot: VehicleSnapshot) -> some View {
     DetailSection(title: "Service plan", add: "Plan a service", empty: "Oil, tyres, brakes: get told before they are due.") {
       form = .newPlan(snapshot.vehicle)
@@ -83,7 +92,7 @@ struct VehicleDetailView: View {
   }
 
   private func payments(_ snapshot: VehicleSnapshot) -> some View {
-    DetailSection(title: "Recurring payments", add: "Add payment", empty: "A cleaner, a parking space, a loan.") {
+    DetailSection(title: "Recurring payments", add: "Add payment", empty: "A cleaner, a parking space, a membership.") {
       form = .newPayment(snapshot.vehicle)
     } rows: {
       ForEach(model.contents.payments.filter { $0.vehicleID == snapshot.id }) { payment in
@@ -185,9 +194,17 @@ private struct CostSummary: View {
           .font(.footnote)
           .foregroundStyle(Palette.secondaryText.color)
       }
+      if !loans.isEmpty {
+        Text("Does not count \(loans.map(model.format.money).formatted(.list(type: .and))) paid on the loan")
+          .font(.footnote)
+          .foregroundStyle(Palette.secondaryText.color)
+      }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
+
+  /// Kept apart, because it buys the vehicle and does not run it.
+  private var loans: [Money] { CurrencyTotals(snapshot.loans.flatMap { [$0.paid, $0.fees] }).all.filter { $0.minorUnits > 0 } }
 
   private func figure(_ title: LocalizedStringKey, _ value: String) -> some View {
     VStack(alignment: .leading, spacing: 2) {
@@ -243,7 +260,7 @@ private struct DetailSection<Rows: View>: View {
   }
 }
 
-private struct LinkRow: View {
+struct LinkRow: View {
   let title: String
   let detail: String
   var isUrgent = false
@@ -252,23 +269,34 @@ private struct LinkRow: View {
   let open: () -> Void
 
   var body: some View {
-    Button(action: open) {
-      HStack(spacing: Spacing.s) {
-        Image(systemName: symbol).font(.title3).foregroundStyle(color.color).frame(minWidth: 36)
-        VStack(alignment: .leading, spacing: 2) {
-          Text(title).font(.body.weight(.medium))
-          if !detail.isEmpty {
-            Text(detail)
-              .font(.footnote.weight(isUrgent ? .semibold : .regular))
-              .foregroundStyle(isUrgent ? Palette.overdue.color : Palette.secondaryText.color)
-          }
+    Button(action: open) { LinkLabel(title: title, detail: detail, isUrgent: isUrgent, symbol: symbol, color: color) }.buttonStyle(.plain)
+  }
+}
+
+/// How a row that leads somewhere looks.
+struct LinkLabel: View {
+  let title: String
+  let detail: String
+  var isUrgent = false
+  let symbol: String
+  let color: ThemeColor
+
+  var body: some View {
+    HStack(spacing: Spacing.s) {
+      Image(systemName: symbol).font(.title3).foregroundStyle(color.color).frame(minWidth: 36)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title).font(.body.weight(.medium))
+        if !detail.isEmpty {
+          Text(detail)
+            .font(.footnote.weight(isUrgent ? .semibold : .regular))
+            .foregroundStyle(isUrgent ? Palette.overdue.color : Palette.secondaryText.color)
         }
-        Spacer(minLength: 0)
-        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Palette.secondaryText.color).accessibilityHidden(true)
       }
-      .frame(minHeight: minimumTouchTarget)
-      .contentShape(.rect)
+      .multilineTextAlignment(.leading)
+      Spacer(minLength: 0)
+      Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Palette.secondaryText.color).accessibilityHidden(true)
     }
-    .buttonStyle(.plain)
+    .frame(minHeight: minimumTouchTarget)
+    .contentShape(.rect)
   }
 }

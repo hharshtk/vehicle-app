@@ -34,11 +34,13 @@ extension Router {
     case "service": sheet = .add(.service)
     case "expense": sheet = .add(.expense)
     case "payment": sheet = .add(.payment)
+    case "addLoan": sheet = .add(.loan)
     case "odometer": sheet = .add(.odometer)
     case "settings": sheet = .settings
     case "vehicle": sheet = model.current.map { .vehicle($0.id) }
     case "plate": sheet = model.current.map { .plate($0.id) }
     case "newVehicle": sheet = .newVehicle
+    case "loan": sheet = model.current?.loans.first.map { .loan($0.id) }
     case "detail": sheet = model.current?.log.first.map { .detail($0) }
     case "edit": sheet = model.current?.log.first.map { .edit($0) }
     case let name?: sheet = Self.upkeepForm(name, model).map { .upkeep($0) }
@@ -58,6 +60,10 @@ extension Router {
     case "done": vehicle.analysis.history.servicePlans.first.map { .done($0) }
     case "newPayment": .newPayment(vehicle.vehicle)
     case "editPayment": payment.map { .editPayment($0) }
+    case "newLoan": .newLoan(vehicle.vehicle)
+    case "editLoan": vehicle.loans.first.map { .editLoan($0) }
+    case "payExtra": vehicle.loans.first.map { .payExtra($0, amount: $0.suggestedExtras.last) }
+    case "matchBalance": vehicle.loans.first.map { .matchBalance($0) }
     default: nil
     }
   }
@@ -77,6 +83,8 @@ extension DueView {
       case "document": vehicle.documents.first.map { .document($0.id) }
       case "plan": vehicle.analysis.history.servicePlans.first.map { .plan($0.id) }
       case "payment": model.contents.payments.first { $0.vehicleID == vehicle.id }.map { .payment($0.id) }
+      case "loan": vehicle.loans.first.map { .loan($0.id) }
+      case "loanSchedule": vehicle.loans.first.map { .loanSchedule($0.id) }
       default: nil
       }
     return upkeep.map { [$0] } ?? []

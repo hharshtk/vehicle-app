@@ -40,6 +40,8 @@ import VehicleData
     #expect(contents.documents.count == fixture.all(VehicleDocument.self).count)
     #expect(contents.payments.count == fixture.all(RecurringPayment.self).count)
     #expect(contents.paymentRecords.count == fixture.all(PaymentRecord.self).count)
+    #expect(contents.loans.count == fixture.all(Loan.self).count)
+    #expect(contents.loanEntries.count == fixture.all(LoanEntry.self).count)
     #expect(contents.categories.count == fixture.all(CustomCategory.self).count)
   }
 

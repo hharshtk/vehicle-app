@@ -18,7 +18,8 @@ public struct GarageBackup: Sendable {
   public var documentCount: Int { records.count { $0 is VehicleDocument } }
 
   fileprivate static let format = "garage-backup"
-  fileprivate static let version = 1
+  /// Version 2 added loans. A garage without any still writes version 1, which older versions of the app can read.
+  fileprivate static let version = 2
 
   fileprivate struct Header: Codable {
     let format: String
@@ -27,7 +28,7 @@ public struct GarageBackup: Sendable {
 
   fileprivate struct Body: Codable {
     var format = GarageBackup.format
-    var version = GarageBackup.version
+    let version: Int
     let exportedAt: Date
     let vehicles: [Vehicle]
     let odometerReadings: [OdometerReading]
@@ -38,6 +39,9 @@ public struct GarageBackup: Sendable {
     let documents: [VehicleDocument]
     let recurringPayments: [RecurringPayment]
     let paymentRecords: [PaymentRecord]
+    /// Files of version 1 have none.
+    let loans: [Loan]?
+    let loanEntries: [LoanEntry]?
     let customCategories: [CustomCategory]
     let attachments: [Attachment]
     /// Written after the rest, one at a time.
@@ -74,6 +78,8 @@ public struct GarageBackup: Sendable {
     records += body.documents
     records += body.recurringPayments
     records += body.paymentRecords
+    records += body.loans ?? []
+    records += body.loanEntries ?? []
     records += body.customCategories
     records += body.attachments
     files = Dictionary(
@@ -138,6 +144,9 @@ extension GarageBackup.Body {
     documents = contents.documents
     recurringPayments = contents.payments
     paymentRecords = contents.paymentRecords
+    version = contents.loans.isEmpty ? 1 : GarageBackup.version
+    loans = contents.loans.isEmpty ? nil : contents.loans
+    loanEntries = contents.loans.isEmpty ? nil : contents.loanEntries
     customCategories = contents.categories
     attachments = contents.attachments
   }

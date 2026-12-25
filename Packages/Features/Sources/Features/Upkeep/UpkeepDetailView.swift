@@ -3,7 +3,7 @@ import LocalAuthentication
 import SwiftUI
 import VehicleCore
 
-/// One document, service plan or recurring payment with everything known about it.
+/// One document, service plan, recurring payment or loan with everything known about it.
 struct UpkeepDetailView: View {
   @Environment(GarageModel.self) private var model
   @Environment(\.dismiss) private var dismiss
@@ -22,15 +22,19 @@ struct UpkeepDetailView: View {
     .navigationTitle(title)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
-      ToolbarItem(placement: .topBarTrailing) {
-        Menu("Actions", systemImage: "ellipsis") {
-          Button("Edit", systemImage: "pencil") { edit() }
-          Button("Delete", systemImage: "trash", role: .destructive) { Task { await delete() } }
+      if !isSchedule {
+        ToolbarItem(placement: .topBarTrailing) {
+          Menu("Actions", systemImage: "ellipsis") {
+            Button("Edit", systemImage: "pencil") { edit() }
+            Button("Delete", systemImage: "trash", role: .destructive) { Task { await delete() } }
+          }
         }
       }
     }
     .upkeepForms($form)
   }
+
+  private var isSchedule: Bool { if case .loanSchedule = upkeep { true } else { false } }
 
   private var due: DueItem? { model.garage.due.first { $0.upkeep == upkeep } }
 
@@ -39,6 +43,8 @@ struct UpkeepDetailView: View {
     case .document(let id): model.document(id)?.name ?? ""
     case .plan(let id): model.plan(id)?.name ?? ""
     case .payment(let id): model.payment(id)?.payee ?? ""
+    case .loan(let id): model.loan(id)?.loan.name ?? ""
+    case .loanSchedule: model.format.loanWords.all
     }
   }
 
@@ -47,6 +53,8 @@ struct UpkeepDetailView: View {
     case .document(let id): if let document = model.document(id) { DocumentDetail(document: document, due: due, form: $form) }
     case .plan(let id): if let plan = model.plan(id) { PlanDetail(plan: plan, due: due, form: $form) }
     case .payment(let id): if let payment = model.payment(id) { PaymentDetail(payment: payment, due: due, form: $form) }
+    case .loan(let id): if let report = model.loan(id) { LoanPage(report: report, form: $form) }
+    case .loanSchedule(let id): if let report = model.loan(id) { LoanSchedule(report: report) }
     }
   }
 
@@ -55,6 +63,7 @@ struct UpkeepDetailView: View {
     case .document(let id): form = model.document(id).map { .editDocument($0) }
     case .plan(let id): form = model.plan(id).map { .editPlan($0) }
     case .payment(let id): form = model.payment(id).map { .editPayment($0) }
+    case .loan(let id), .loanSchedule(let id): form = model.loan(id).map { .editLoan($0) }
     }
   }
 
@@ -65,6 +74,8 @@ struct UpkeepDetailView: View {
       if let document = model.document(id) { await model.delete([document], notice: String(localized: "\(document.name) deleted")) }
     case .plan(let id): if let plan = model.plan(id) { await model.delete([plan], notice: String(localized: "Service plan deleted")) }
     case .payment(let id): if let payment = model.payment(id) { await model.delete(payment) }
+    case .loan(let id), .loanSchedule(let id):
+      if let report = model.loan(id) { await model.delete([report.loan], notice: String(localized: "Loan deleted")) }
     }
   }
 }
@@ -333,6 +344,9 @@ private struct PaymentDetail: View {
     Button(payment.isActive ? "Stop this payment" : "Start it again") { Task { await toggle() } }
       .font(.subheadline)
       .buttonStyle(.quiet)
+    if couldBeLoan, let vehicle = model.vehicle(payment.vehicleID)?.vehicle {
+      Button("Track it as a loan") { form = .newLoan(vehicle, replacing: payment) }.font(.subheadline).buttonStyle(.quiet)
+    }
     let settled = records.filter { $0.status != .due }
     if !settled.isEmpty {
       VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -340,6 +354,10 @@ private struct PaymentDetail: View {
         FactsCard(facts: settled.compactMap { EntryDetailView.Fact(model.format.fullDay($0.dueOn), state($0)) })
       }
     }
+  }
+
+  private var couldBeLoan: Bool {
+    payment.isActive && payment.rule.frequency == .monthly && payment.category != .cleaning && payment.category != .parking
   }
 
   private func state(_ record: PaymentRecord) -> String {

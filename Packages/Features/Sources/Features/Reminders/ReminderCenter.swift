@@ -31,7 +31,10 @@ final class ReminderCenter {
     let isOn = preferences.remindersOn
     let requests = isOn ? Self.requests(garage, contents, preferences.reminders, context.moment, format) : []
     let open =
-      isOn ? ReminderPlanner.openTopics(due: garage.due, payments: contents.payments, records: contents.records, today: context.today) : []
+      isOn
+      ? ReminderPlanner.openTopics(
+        due: garage.due, payments: contents.payments, records: contents.records, loans: garage.vehicles.flatMap(\.loans), today: context.today)
+      : []
     refill = Task {
       guard !Task.isCancelled else { return }
       await queue.replace(with: requests, openTopics: open)
@@ -46,7 +49,8 @@ final class ReminderCenter {
     let names = Dictionary(garage.vehicles.map { ($0.id, $0.vehicle.name) }, uniquingKeysWith: { first, _ in first })
     // Payments of archived vehicles do not remind anyone.
     let payments = contents.payments.filter { $0.vehicleID.map { names[$0] != nil } ?? true }
-    return ReminderPlanner.plan(due: garage.due, payments: payments, records: contents.records, now: now, settings: settings)
+    return ReminderPlanner.plan(
+      due: garage.due, payments: payments, records: contents.records, loans: garage.vehicles.flatMap(\.loans), now: now, settings: settings)
       .map { ReminderRequest($0, vehicle: $0.vehicleID.flatMap { names[$0] }, format: format) }
   }
 
@@ -90,6 +94,7 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
       UNNotificationCategory(identifier: ReminderRequest.Action.payment.rawValue, actions: [paid, tomorrow], intentIdentifiers: []),
       UNNotificationCategory(identifier: ReminderRequest.Action.service.rawValue, actions: [done, tomorrow], intentIdentifiers: []),
       UNNotificationCategory(identifier: ReminderRequest.Action.document.rawValue, actions: [tomorrow], intentIdentifiers: []),
+      UNNotificationCategory(identifier: ReminderRequest.Action.loan.rawValue, actions: [tomorrow], intentIdentifiers: []),
     ])
   }
 

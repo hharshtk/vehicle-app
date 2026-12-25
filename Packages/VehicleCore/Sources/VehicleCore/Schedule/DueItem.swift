@@ -1,11 +1,12 @@
 import Foundation
 
-/// A service, document or payment that will need the owner, with one clear action.
+/// A service, document, payment or loan instalment that will need the owner, with one clear action.
 public struct DueItem: Identifiable, Hashable, Sendable {
   public enum Subject: Hashable, Sendable {
     case service(ServicePlan, ServiceForecast)
     case document(VehicleDocument)
     case payment(RecurringPayment, PaymentPeriod)
+    case loan(LoanReport, LoanReport.Line)
   }
 
   public enum Urgency: Int, CaseIterable, Comparable, Sendable {
@@ -28,6 +29,7 @@ public struct DueItem: Identifiable, Hashable, Sendable {
     case .service(let plan, _): plan.id
     case .document(let document): document.id
     case .payment(let payment, _): payment.id
+    case .loan(let report, _): report.id
     }
   }
 
@@ -55,7 +57,7 @@ public struct DueItem: Identifiable, Hashable, Sendable {
   /// - Parameter analyses: Vehicles in use. Leave archived ones out, and theirs disappear too.
   public static func list(
     _ analyses: [VehicleAnalysis], documents: [VehicleDocument], payments: [RecurringPayment], records: [PaymentRecord],
-    today: CalendarDate
+    loans: [LoanReport] = [], today: CalendarDate
   ) -> [DueItem] {
     let vehicles = Set(analyses.map(\.history.vehicle.id))
     var items: [DueItem] = []
@@ -76,6 +78,10 @@ public struct DueItem: Identifiable, Hashable, Sendable {
       if let vehicle = payment.vehicleID, !vehicles.contains(vehicle) { continue }
       guard let period = payment.nextOpenPeriod(records) else { continue }
       items.append(DueItem(.payment(payment, period), vehicleID: payment.vehicleID, dueOn: period.dueOn, today: today))
+    }
+    for report in loans where vehicles.contains(report.loan.vehicleID) {
+      guard let line = report.next else { continue }
+      items.append(DueItem(.loan(report, line), vehicleID: report.loan.vehicleID, dueOn: line.dueOn, today: today))
     }
     return items.sorted { a, b in
       if a.urgency != b.urgency { return a.urgency < b.urgency }

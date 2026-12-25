@@ -60,6 +60,9 @@ public struct SQLiteGarageStore: GarageStore {
       let payments = try RecurringPaymentRow.where { $0.deletedAt.is(nil) }.order(by: \.createdAt).fetchAll(db)
         .map { try $0.decoded() }.filter { $0.vehicleID.map(known.contains) ?? true }
       let paymentIDs = Set(payments.map(\.id))
+      let loans = try LoanRow.where { $0.deletedAt.is(nil) }.order(by: \.createdAt).fetchAll(db)
+        .map { try $0.decoded() }.filter { known.contains($0.vehicleID) }
+      let loanIDs = Set(loans.map(\.id))
       return GarageContents(
         histories: histories,
         documents: try DocumentRow.where { $0.deletedAt.is(nil) }.order(by: \.createdAt).fetchAll(db)
@@ -67,6 +70,9 @@ public struct SQLiteGarageStore: GarageStore {
         payments: payments,
         paymentRecords: try PaymentRecordRow.where { $0.deletedAt.is(nil) }.order(by: \.dueOn).fetchAll(db)
           .map { try $0.decoded() }.filter { paymentIDs.contains($0.recurringPaymentID) },
+        loans: loans,
+        loanEntries: try LoanEntryRow.where { $0.deletedAt.is(nil) }.order(by: \.paidOn).fetchAll(db)
+          .map { try $0.decoded() }.filter { loanIDs.contains($0.loanID) },
         categories: try CustomCategoryRow.where { $0.deletedAt.is(nil) }.order(by: \.name).fetchAll(db)
           .map { try $0.decoded() },
         attachments: try AttachmentRow.where { $0.deletedAt.is(nil) }.order(by: \.createdAt).fetchAll(db)
@@ -115,6 +121,8 @@ public struct SQLiteGarageStore: GarageStore {
     case let model as VehicleDocument: try write(model, as: DocumentRow.self)
     case let model as RecurringPayment: try write(model, as: RecurringPaymentRow.self)
     case let model as PaymentRecord: try write(model, as: PaymentRecordRow.self)
+    case let model as Loan: try write(model, as: LoanRow.self)
+    case let model as LoanEntry: try write(model, as: LoanEntryRow.self)
     case let model as Attachment: try write(model, as: AttachmentRow.self)
     default: preconditionFailure("No table for \(type(of: record))")
     }
@@ -175,6 +183,8 @@ public struct SQLiteGarageStore: GarageStore {
     case is VehicleDocument: DocumentRow.tableName
     case is RecurringPayment: RecurringPaymentRow.tableName
     case is PaymentRecord: PaymentRecordRow.tableName
+    case is Loan: LoanRow.tableName
+    case is LoanEntry: LoanEntryRow.tableName
     case is Attachment: AttachmentRow.tableName
     default: preconditionFailure("No table for \(type(of: record))")
     }
@@ -199,6 +209,8 @@ public struct SQLiteGarageStore: GarageStore {
       }.delete().execute(db)
 
       try AttachmentRow.where { $0.deletedAt < records }.delete().execute(db)
+      try LoanEntryRow.where { $0.deletedAt < records }.delete().execute(db)
+      try LoanRow.where { $0.deletedAt < records }.delete().execute(db)
       try PaymentRecordRow.where { $0.deletedAt < records }.delete().execute(db)
       try RecurringPaymentRow.where { $0.deletedAt < records }.delete().execute(db)
       try DocumentRow.where { $0.deletedAt < records }.delete().execute(db)

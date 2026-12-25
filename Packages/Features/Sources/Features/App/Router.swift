@@ -5,7 +5,7 @@ import VehicleCore
 enum AppTab: Hashable { case garage, log, stats, due, add }
 
 enum AddKind: String, CaseIterable, Identifiable {
-  case fuel, service, expense, payment, odometer
+  case fuel, service, expense, payment, loan, odometer
   var id: Self { self }
 }
 
@@ -20,6 +20,7 @@ final class Router {
     case detail(LogItem)
     case newVehicle
     case vehicle(UUID)
+    case loan(UUID)
     case plate(UUID)
     case settings
 
@@ -32,6 +33,7 @@ final class Router {
       case .detail(let item): "detail-\(item.id)"
       case .newVehicle: "newVehicle"
       case .vehicle(let id): "vehicle-\(id)"
+      case .loan(let id): "loan-\(id)"
       case .plate(let id): "plate-\(id)"
       case .settings: "settings"
       }

@@ -52,6 +52,30 @@ extension FixtureScenario {
     garage.document(scooter, .inspection, until: today.adding(months: -14))
   }
 
+  public static let loans = FixtureScenario(
+    id: "loans", title: "Loans", summary: "One paid by the bank with an extra payment, one by hand that is late, one just begun and one paid off."
+  ) { garage in
+    let car = garage.vehicle("Ruby", .suv, paint: "#C8102E", .petrol, odometer: 21_400, since: -660, tank: 50)
+    garage.drive(car, Driving(every: 12, distance: 420...560, economy: 13...16, price: 101))
+    let loan = garage.loan(car, "City Bank", 800_000, rate: 9, months: 60, startedMonthsAgo: 21, on: 5)
+    garage.loanEntry(loan, .extra, -200, 40_000, fee: 800)
+
+    let scooter = garage.vehicle("Hopper", .scooter, paint: "#F2B705", .petrol, odometer: 4_100, since: -230, tank: 5.2)
+    garage.drive(scooter, Driving(every: 11, distance: 140...200, economy: 42...50, price: 104))
+    // Every instalment but the last one that was due.
+    garage.loan(
+      scooter, "Friendly Finance and Vehicle Credit Cooperative", 90_000, rate: 14.5, months: 24, startedMonthsAgo: 7, on: 1, isAutomatic: false,
+      paidByHand: 7)
+
+    let hatchback = garage.vehicle("Breeze", .hatchback, paint: "#2563C9", .electric, odometer: 900, since: -20, tank: 40)
+    garage.loan(hatchback, "", 1_250_000, rate: 8.75, months: 84, startedMonthsAgo: -1, on: 31)
+
+    let motorcycle = garage.vehicle("Torque", .motorcycle, paint: "#1B1B1D", .petrol, odometer: 18_300, since: -500, tank: 14)
+    garage.drive(motorcycle, Driving(every: 10, distance: 270...390, economy: 33...40, price: 104))
+    let done = garage.loan(motorcycle, "City Bank", 150_000, rate: 11, months: 36, startedMonthsAgo: 30, on: 10) { $0.closingSteps = [.letter] }
+    garage.loanEntry(done, .payoff, -14, 25_600, fee: 500)
+  }
+
   public static let upcoming = FixtureScenario(
     id: "upcoming", title: "Reminders ahead", summary: "Documents, services and payments due in the next weeks. Nothing is overdue."
   ) { garage in

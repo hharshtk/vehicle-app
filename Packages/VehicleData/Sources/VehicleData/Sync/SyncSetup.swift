@@ -7,7 +7,8 @@ enum SyncSetup {
     try SyncEngine(
       for: database,
       tables: VehicleRow.self, OdometerReadingRow.self, EnergyEntryRow.self, ExpenseRow.self, ServicePlanRow.self,
-      ServiceItemRow.self, DocumentRow.self, RecurringPaymentRow.self, PaymentRecordRow.self, AttachmentRow.self,
+      ServiceItemRow.self, DocumentRow.self, RecurringPaymentRow.self, PaymentRecordRow.self, LoanRow.self,
+      LoanEntryRow.self, AttachmentRow.self,
       AttachmentFileRow.self, CustomCategoryRow.self,
       startImmediately: false,
       delegate: delegate

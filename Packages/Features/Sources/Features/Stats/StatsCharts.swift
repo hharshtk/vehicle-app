@@ -5,12 +5,12 @@ import VehicleCore
 
 // Drawing needs `Double`. Every number that is read comes from `Format` and the exact values.
 extension Decimal {
-  fileprivate var plotted: Double { NSDecimalNumber(decimal: self).doubleValue }
+  var plotted: Double { NSDecimalNumber(decimal: self).doubleValue }
 }
 
 /// Grid and labels stay quiet, so the data is the loudest thing.
 @AxisContentBuilder
-private func quietAxis(_ label: @escaping (Double) -> String) -> some AxisContent {
+func quietAxis(_ label: @escaping (Double) -> String) -> some AxisContent {
   AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
     AxisGridLine().foregroundStyle(Palette.hairline)
     if let number = value.as(Double.self) {
@@ -20,7 +20,7 @@ private func quietAxis(_ label: @escaping (Double) -> String) -> some AxisConten
 }
 
 @AxisContentBuilder
-private func dateAxis(_ locale: Locale) -> some AxisContent {
+func dateAxis(_ locale: Locale) -> some AxisContent {
   AxisMarks(values: .automatic(desiredCount: 4)) { value in
     if let date = value.as(Date.self) {
       AxisValueLabel { Text(date, format: .dateTime.month(.abbreviated).day().locale(locale)).foregroundStyle(Palette.secondaryText.color) }
@@ -43,7 +43,7 @@ private func stepAxis(_ steps: [CalendarDate], label: @escaping (CalendarDate) -
 }
 
 /// What a finger on a chart reads.
-private struct Callout: View {
+struct Callout: View {
   let value: String
   let detail: String
 
@@ -60,7 +60,7 @@ private struct Callout: View {
 
 extension View {
   /// Words inside a plot stop growing before they cover it. The sentence above and the figures below keep growing.
-  fileprivate func plotText() -> some View { dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
+  func plotText() -> some View { dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
 }
 
 // MARK: Mileage

@@ -3,7 +3,10 @@ import VehicleCore
 
 /// One notification in plain words, before iOS gets it.
 struct ReminderRequest: Hashable, Sendable {
-  enum Action: String, Sendable { case payment, service, document }
+  enum Action: String, Sendable { case payment, service, document
+    /// An instalment that the bank takes by itself, so there is nothing to mark as paid.
+    case loan
+  }
 
   let id: String
   /// Once this is settled the reminder is out of date. See `ReminderPlanner.openTopics`.
@@ -12,9 +15,9 @@ struct ReminderRequest: Hashable, Sendable {
   let body: String
   let day: CalendarDate
   let action: Action
-  /// The document, plan or payment it is about.
+  /// The document, plan, payment or loan it is about.
   let subjectID: UUID
-  /// The period of a payment.
+  /// The period of a payment or an instalment.
   var period: String?
 }
 
@@ -48,6 +51,16 @@ extension ReminderRequest {
       self.period = period.name
       title = String(localized: "\(payment.payee): \(format.money(period.amount)) is due today")
       body = [payment.purpose.isEmpty ? nil : payment.purpose, vehicle].compactMap(\.self).joined(separator: " · ")
+    case .loan(let loan, let line):
+      action = loan.isAutomatic ? .loan : .payment
+      subjectID = loan.id
+      period = line.period
+      let amount = format.money(line.payment)
+      title =
+        loan.isAutomatic
+        ? String(localized: "\(loan.name): \(amount) leaves your account in \(days) days")
+        : String(localized: "\(loan.name): \(amount) is due today")
+      body = [vehicle, loan.isAutomatic ? date : nil].compactMap(\.self).joined(separator: " · ")
     }
   }
 }

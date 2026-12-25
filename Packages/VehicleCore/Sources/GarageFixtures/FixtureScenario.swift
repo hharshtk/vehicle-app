@@ -33,7 +33,7 @@ public struct FixtureScenario: Identifiable, Sendable {
 
   /// In the order Developer Tools lists them.
   public static let all: [FixtureScenario] = [
-    .empty, .new, .one, .regular, .sample, .fleet, .history, .partial, .gaps, .maintenance, .insurance, .upcoming, .overdue, .large,
+    .empty, .new, .one, .regular, .sample, .fleet, .history, .partial, .gaps, .maintenance, .insurance, .loans, .upcoming, .overdue, .large,
   ]
 
   public static func named(_ id: String) -> FixtureScenario? { all.first { $0.id == id } }

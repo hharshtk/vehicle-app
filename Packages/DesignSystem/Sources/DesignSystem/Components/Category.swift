@@ -25,6 +25,10 @@ public struct CategoryStyle: Hashable, Sendable {
     Palette.secondaryText, "gauge.with.dots.needle.33percent",
     LocalizedStringResource("category.odometer", defaultValue: "Odometer", bundle: .atURL(Bundle.module.bundleURL)))
 
+  /// Never counts as spending, so it is no expense category.
+  public static let loan = CategoryStyle(
+    Palette.documents, "banknote.fill", LocalizedStringResource("category.loan", defaultValue: "Loan", bundle: .atURL(Bundle.module.bundleURL)))
+
   /// A category the owner made. Its name is shown as typed.
   public static func custom(_ name: String, symbol: String) -> CategoryStyle {
     CategoryStyle(Palette.secondaryText, symbol, LocalizedStringResource(stringLiteral: name))
@@ -53,7 +57,7 @@ public struct CategoryStyle: Hashable, Sendable {
   }
 
   public static let all: [CategoryStyle] =
-    [fuel, charge, odometer]
+    [fuel, charge, odometer, loan]
     + [ExpenseCategory.service, .repair, .accessories, .insurance, .tax, .tolls, .parking, .fines, .cleaning, .custom(UUID())]
     .map(expense)
 }

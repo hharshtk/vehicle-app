@@ -226,6 +226,34 @@ public struct FixtureBuilder {
     return payment
   }
 
+  /// A loan whose first instalment was due this many months ago. By hand, the instalments of `paidByHand` are marked as paid.
+  @discardableResult
+  public mutating func loan(
+    _ vehicle: Vehicle, _ lender: String, _ rupees: Decimal, rate: Decimal, months: Int, startedMonthsAgo ago: Int, on day: Int,
+    isAutomatic: Bool = true, paidByHand: Int = 0, also change: (inout Loan) -> Void = { _ in }
+  ) -> Loan {
+    let first = CalendarDate.day(day, inMonthOf: today.adding(months: -ago))
+    let principal = money(rupees)
+    let instalment = LoanMath.instalment(principal: principal.amount, yearlyRate: rate, months: months) ?? 0
+    var loan = Loan(
+      id: nextID(), vehicleID: vehicle.id, lender: lender, principal: principal, instalment: Money(instalment, principal.currency),
+      months: months, rate: rate, calculatedField: .instalment, firstDue: first, anchorDay: day, isAutomatic: isAutomatic, trackedFrom: first)
+    change(&loan)
+    append(loan)
+    for line in LoanReport(loan, entries: [], today: first).lines.prefix(isAutomatic ? 0 : paidByHand) {
+      append(loan.pay(line, on: line.dueOn), at: moment(offset(of: line.dueOn), 9))
+    }
+    return loan
+  }
+
+  public mutating func loanEntry(
+    _ loan: Loan, _ kind: LoanEntry.Kind, _ days: Int, _ rupees: Decimal, fee: Decimal? = nil, effect: LoanEntry.Effect = .shorter
+  ) {
+    let entry = LoanEntry(
+      id: nextID(), loanID: loan.id, kind: kind, on: today.adding(days: days), amount: money(rupees), fee: fee.map(money), effect: effect)
+    append(entry, at: moment(days, 12))
+  }
+
   public mutating func category(_ name: String, symbol: String) -> CustomCategory {
     let category = CustomCategory(id: nextID(), name: name, symbol: symbol)
     append(category)

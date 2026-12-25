@@ -18,7 +18,11 @@ struct DueView: View {
       .navigationTitle("Due")
       .toolbarTitleDisplayMode(.inlineLarge)
       .navigationDestination(for: Upkeep.self) { upkeep in
-        UpkeepDetailView(upkeep: upkeep).zooms(from: ZoomID(tab: .due, item: "\(upkeep)"))
+        if case .loanSchedule = upkeep {
+          UpkeepDetailView(upkeep: upkeep)
+        } else {
+          UpkeepDetailView(upkeep: upkeep).zooms(from: ZoomID(tab: .due, item: "\(upkeep)"))
+        }
       }
       .toolbar {
         if let vehicle = model.current?.vehicle {
@@ -93,6 +97,8 @@ struct DueView: View {
             suggestion("Oil change", "Every so many \(vehicle.distanceUnit.symbol) or months", "wrench.and.screwdriver.fill") { form = .newPlan(vehicle) }
             Hairline()
             suggestion("Car cleaner", "Or anyone else you pay regularly", "bubbles.and.sparkles.fill") { form = .newPayment(vehicle) }
+            Hairline()
+            suggestion("Loan", "See what is left and when it ends", "banknote.fill") { form = .newLoan(vehicle) }
           }
           .padding(.top, Spacing.m)
         }
@@ -131,6 +137,7 @@ struct AddUpkeepMenu: View {
       Button("Document", systemImage: "doc.text") { form = .newDocument(vehicle, .insurance) }
       Button("Service plan", systemImage: "wrench.and.screwdriver") { form = .newPlan(vehicle) }
       Button("Recurring payment", systemImage: "arrow.triangle.2.circlepath") { form = .newPayment(vehicle) }
+      Button("Loan", systemImage: "banknote") { form = .newLoan(vehicle) }
     }
   }
 }
@@ -188,6 +195,12 @@ struct DueRow: View {
     case .service(let plan, _): Button("Done") { form = .done(plan) }.buttonStyle(.rowAction)
     case .document(let document): Button("Renewed") { form = .renew(document) }.buttonStyle(.rowAction)
     case .payment(let payment, let period): Button("Paid") { Task { await model.pay(payment, period) } }.buttonStyle(.rowAction)
+    case .loan(let report, let line):
+      if report.loan.isAutomatic {
+        Text("Automatic").font(.footnote).foregroundStyle(Palette.textSecondary.color)
+      } else {
+        Button("Paid") { Task { await model.pay(report, line) } }.buttonStyle(.rowAction)
+      }
     }
   }
 
@@ -200,6 +213,8 @@ struct DueRow: View {
     case .payment(let payment, let period):
       Button("Skip", systemImage: "forward.end") { Task { await model.skip(payment, period) } }.tint(Palette.textSecondary.color)
       Button("Amount", systemImage: "pencil") { form = .changeAmount(payment, period) }.tint(Palette.textSecondary.color)
+    case .loan(let report, _):
+      Button("Edit", systemImage: "pencil") { form = .editLoan(report) }.tint(Palette.textSecondary.color)
     }
   }
 }

@@ -154,3 +154,18 @@ struct RenderTests {
     }
   }
 }
+
+extension RenderTests {
+  @Test(arguments: BodyType.allCases) func theSidePictureEndsWhereTheVehicleDoes(_ type: BodyType) async throws {
+    let image = try #require(await VehiclePicture.side(type, paint: Paint.red.rgb))
+    #expect((1.2...4).contains(Double(image.width) / Double(image.height)), "\(type) is longer than it is high")
+    #expect(image.width > 200)
+    let again = await VehiclePicture.side(type, paint: Paint.red.rgb)
+    #expect(again === image, "Drawn once and kept")
+    guard let folder = ProcessInfo.processInfo.environment["RENDER_TO"] else { return }
+    let file = URL(filePath: folder).appending(path: "road-\(type.rawValue).png")
+    let destination = try #require(CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil))
+    CGImageDestinationAddImage(destination, image, nil)
+    CGImageDestinationFinalize(destination)
+  }
+}

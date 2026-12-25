@@ -6,14 +6,16 @@ final class TouchTargetTests: XCTestCase {
   private let app = XCUIApplication()
 
   /// The names and sizes of buttons that are too small. Bars, keyboards and system pickers are Apple's own.
-  private func tooSmall(on screen: [String]) -> [String] {
-    app.launchArguments = ["-garage", "sample", "-AppleLanguages", "(en)", "-AppleLocale", "en_IN"] + screen
+  private func tooSmall(on screen: [String], garage: String = "sample") -> [String] {
+    app.launchArguments = ["-garage", garage, "-AppleLanguages", "(en)", "-AppleLocale", "en_IN"] + screen
     app.launch()
     XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 10))
     sleep(1)
     var found: [String] = []
     func look(at element: any XCUIElementSnapshot) {
       guard ![.navigationBar, .tabBar, .toolbar, .keyboard, .datePicker, .searchField, .segmentedControl, .map].contains(element.elementType) else { return }
+      // The bar with word suggestions above the keyboard, which is not part of the keyboard's own element.
+      guard element.identifier != "SystemInputAssistantView" else { return }
       if element.elementType == .button, element.identifier != "SheetGrabber", min(element.frame.width, element.frame.height) < 43.5 {
         found.append("\(screen.joined(separator: " ")): \(element.label) \(Int(element.frame.width))×\(Int(element.frame.height))")
       }
@@ -30,7 +32,16 @@ final class TouchTargetTests: XCTestCase {
       ["-sheet", "fuel", "-choosing", "YES"], ["-sheet", "service"], ["-sheet", "payment"],
       ["-sheet", "newDocument"], ["-sheet", "newPlan"], ["-sheet", "settings"],
     ]
-    let found = screens.flatMap(tooSmall)
+    let found = screens.flatMap { tooSmall(on: $0) }
+    XCTAssertTrue(found.isEmpty, "\n" + found.joined(separator: "\n"))
+  }
+
+  func testEveryButtonOfALoanIsLargeEnough() throws {
+    let screens = [
+      [], ["-sheet", "loan"], ["-sheet", "addLoan"], ["-sheet", "loan", "-scroll", "1"], ["-tab", "due", "-open", "loanSchedule"], ["-sheet", "newLoan"], ["-sheet", "payExtra"],
+      ["-sheet", "matchBalance"], ["-vehicle", "Torque", "-sheet", "loan"],
+    ]
+    let found = screens.flatMap { tooSmall(on: $0, garage: "loans") }
     XCTAssertTrue(found.isEmpty, "\n" + found.joined(separator: "\n"))
   }
 }

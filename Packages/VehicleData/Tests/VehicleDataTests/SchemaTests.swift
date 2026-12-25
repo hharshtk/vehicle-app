@@ -64,14 +64,14 @@ struct SchemaTests {
 
   /// A record from an older version arrives without the newer columns. It must not be rejected.
   @Test func requiredColumnsHaveDefaults() async throws {
-    let links: Set = ["vehicleID", "expenseID", "recurringPaymentID", "attachmentID", "file"]
+    let links: Set = ["vehicleID", "expenseID", "recurringPaymentID", "loanID", "attachmentID", "file"]
     let missing = try await columns().filter { $0.isRequired && !$0.hasDefault && !links.contains($0.name) }
     #expect(missing.isEmpty)
   }
 
   @Test func everyRecordHasAnIDAndStamps() async throws {
     let byTable = Dictionary(grouping: try await columns(), by: \.table)
-    #expect(byTable.count == 12)
+    #expect(byTable.count == 14)
     for (table, columns) in byTable where table != "attachmentFiles" {
       let names = Set(columns.map(\.name))
       #expect(names.isSuperset(of: ["id", "createdAt", "updatedAt", "deletedAt"]), "\(table)")

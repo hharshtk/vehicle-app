@@ -60,6 +60,11 @@ struct DueText {
       style = model.style(.expense(payment.category))
       parts = [format.money(period.amount), item.daysLeft.map(Self.days)]
       detail = [format.money(period.amount)]
+    case .loan(let report, let line):
+      title = report.loan.name
+      style = .loan
+      parts = [format.money(line.payment), item.daysLeft.map(Self.days)]
+      detail = [format.money(line.payment)]
     }
     self.left = left ?? ("–", "")
     self.detail = detail.compactMap(\.self).joined(separator: " · ")

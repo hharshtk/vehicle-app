@@ -87,6 +87,19 @@ extension Fixture {
       expect(expenses[expenseID]?.amount == record.amount, .brokenLink, "\(name) without its expense")
     }
 
+    let loans = Dictionary(all(Loan.self).map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+    for loan in loans.values {
+      expect(vehicles[loan.vehicleID] != nil, .brokenLink, "Loan of \(loan.lender) without its vehicle")
+      let report = LoanReport(loan, entries: all(), today: now.localDate)
+      expect(report.isFinished || report.endsOn != nil, .wrongAmount, "Loan of \(loan.lender) never ends")
+    }
+    for entry: LoanEntry in all() {
+      let loan = loans[entry.loanID]
+      expect(loan != nil, .brokenLink, "\(entry.kind) without its loan")
+      expect(entry.on <= now.localDate, .inTheFuture, "\(entry.kind) on \(entry.on)")
+      expect(entry.amount.minorUnits > 0 && entry.amount.currency == loan?.currency, .wrongAmount, "\(entry.kind) on \(entry.on)")
+    }
+
     for history in histories {
       for conflict in VehicleAnalysis(history).timeline.conflicts {
         found.append(

@@ -74,6 +74,18 @@
         }
       }
     },
+    "category.loan" : {
+      "comment" : "A loan for the vehicle. It is not an expense category.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loan"
+          }
+        }
+      }
+    },
     "category.odometer" : {
       "comment" : "Entry type for an odometer reading typed on its own.",
       "extractionState" : "manual",

@@ -11,6 +11,9 @@ struct VehicleSnapshot: Identifiable, Sendable {
   let log: [LogItem]
   let monthSpend: CurrencyTotals
   let documents: [VehicleDocument]
+  /// Oldest first.
+  let loans: [LoanReport]
+  /// What needs the owner next. An instalment that the bank takes by itself does not.
   let nextDue: DueItem?
   /// 0 is clean, 1 is due for a wash.
   let dust: Double
@@ -46,8 +49,11 @@ struct GarageSnapshot: Sendable {
   static func make(_ contents: GarageContents, today: CalendarDate, timeZone: TimeZone) async -> GarageSnapshot {
     let analyses = contents.histories.map(VehicleAnalysis.init)
     let active = analyses.filter { $0.history.vehicle.archivedAt == nil }
+    let entries = Dictionary(grouping: contents.loanEntries, by: \.loanID)
+    let loans = contents.loans.sorted { ($0.firstDue, $0.id.uuidString) < ($1.firstDue, $1.id.uuidString) }
+      .map { LoanReport($0, entries: entries[$0.id] ?? [], today: today) }
     let due = DueItem.list(
-      active, documents: contents.documents, payments: contents.payments, records: contents.paymentRecords, today: today)
+      active, documents: contents.documents, payments: contents.payments, records: contents.paymentRecords, loans: loans, today: today)
     let month = today.month(in: timeZone)
 
     func snapshot(_ analysis: VehicleAnalysis) -> VehicleSnapshot {
@@ -56,8 +62,8 @@ struct GarageSnapshot: Sendable {
       let washes = contents.payments.filter { $0.vehicleID == vehicle.id && $0.category == .cleaning && $0.isActive }
       return VehicleSnapshot(
         analysis: analysis, paint: paint, log: analysis.history.logItems, monthSpend: analysis.spend(in: month),
-        documents: contents.documents.filter { $0.vehicleID == vehicle.id },
-        nextDue: due.first { $0.vehicleID == vehicle.id || $0.vehicleID == nil },
+        documents: contents.documents.filter { $0.vehicleID == vehicle.id }, loans: loans.filter { $0.loan.vehicleID == vehicle.id },
+        nextDue: due.first { ($0.vehicleID == vehicle.id || $0.vehicleID == nil) && !$0.happensByItself },
         dust: washes.map { $0.progress(contents.paymentRecords, today: today) }.max() ?? 0,
         economies: Dictionary(
           analysis.mileage.segments.compactMap { segment in segment.economy.map { (segment.endEntryID, $0) } },
