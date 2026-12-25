@@ -85,17 +85,25 @@ struct Format: Sendable {
 
   /// A price per litre or a cost per kilometre, which needs more decimals than an amount.
   func unitPrice(_ value: Decimal, _ currency: Currency, per unit: String) -> String {
+    "\(unitPrice(value, currency))/\(unit)"
+  }
+
+  /// Only where a label names the unit.
+  func unitPrice(_ value: Decimal, _ currency: Currency) -> String {
     let digits = currency.minorDigits
-    let text = value.formatted(
+    return value.formatted(
       .currency(code: currency.rawValue).precision(.fractionLength(digits...max(digits, 3))).locale(locale))
-    return "\(text)/\(unit)"
   }
 
   func costPerDistance(_ cost: DistanceCost, in unit: DistanceUnit) -> String {
+    "\(costPerDistanceValue(cost, in: unit))/\(unit.symbol)"
+  }
+
+  /// Only where a label names the unit.
+  func costPerDistanceValue(_ cost: DistanceCost, in unit: DistanceUnit) -> String {
     let digits = max(2, cost.total.currency.minorDigits)
-    let text = cost.per(unit).formatted(
+    return cost.per(unit).formatted(
       .currency(code: cost.total.currency.rawValue).precision(.fractionLength(digits)).locale(locale))
-    return "\(text)/\(unit.symbol)"
   }
 
   // MARK: Dates

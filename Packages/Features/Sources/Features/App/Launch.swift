@@ -25,7 +25,7 @@ extension GarageModel {
   #if DEBUG
     /// Tests and screenshots start from a known garage, never from the owner's.
     ///
-    /// `-garage sample`, `large`, `one` (one fill-up), `new` (only a vehicle) and `empty` live only in memory. `-garage disk` is kept between launches, and
+    /// `-garage sample`, `large`, `gaps` (what cannot be measured), `one` (one fill-up), `new` (only a vehicle) and `empty` live only in memory. `-garage disk` is kept between launches, and
     /// `-reset YES` empties it first. `-pumps` and `-location` choose what the map finds, see `StationServices`.
     private static func debugLaunch() -> GarageModel? {
       let arguments = UserDefaults.standard
@@ -44,6 +44,7 @@ extension GarageModel {
         switch garage {
         case "sample": try await store.save(SampleGarage.usual(now: context.moment, region: context.region))
         case "new", "one": try await store.save(SampleGarage.starting(now: context.moment, region: context.region, fills: garage == "one" ? 1 : 0))
+        case "gaps": try await store.save(SampleGarage.gaps(now: context.moment, region: context.region))
         case "large": try await store.save(SampleGarage.large(now: context.moment, region: context.region))
         default: break
         }

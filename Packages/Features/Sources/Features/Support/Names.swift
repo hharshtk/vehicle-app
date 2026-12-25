@@ -42,6 +42,16 @@ extension QuantityUnit {
     }
   }
 
+  /// One of them, as in "further per litre".
+  var one: String {
+    switch self {
+    case .liters: String(localized: "litre")
+    case .usGallons, .ukGallons: String(localized: "gallon")
+    case .kilograms: String(localized: "kilogram")
+    case .kilowattHours: String(localized: "kWh", comment: "Short for kilowatt-hours")
+    }
+  }
+
   /// "Price per litre"
   var priceLabel: String {
     switch self {

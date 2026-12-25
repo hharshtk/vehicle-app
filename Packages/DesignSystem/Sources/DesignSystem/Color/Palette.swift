@@ -51,9 +51,20 @@ public enum Palette {
   public static let data = ThemeColor(0x0B68B8, 0x8CCBFF)
   /// Everything in a chart next to the one item in `data`. At least 3:1 on the canvas.
   public static let quietData = ThemeColor(0x888D92, 0x5E6165)
-  public static let good = ThemeColor(0x137A48, 0x5FD39A)
+  public static let good = ThemeColor(0x11703F, 0x5FD39A)
   public static let warning = ThemeColor(0x8A5300, 0xFFB84D)
   public static let critical = ThemeColor(0xC22F22, 0xFF6B5E)
+
+  // What a row of the journey is about. Each has one meaning, and a symbol and words that say the same.
+  /// Fill-ups and charges.
+  public static let fuel = ThemeColor(0xB0480B, 0xFFA05C)
+  /// Driving.
+  public static let distance = data
+  /// Everything else that was paid for.
+  public static let expense = ThemeColor(0x7446B8, 0xC4A5FF)
+
+  /// How much of its colour a quiet surface takes.
+  public static let tint = 0.07
 
   // Existing components share the same semantic colours.
   public static let background = canvas

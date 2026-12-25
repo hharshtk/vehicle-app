@@ -32,7 +32,7 @@ struct StatsView: View {
       .background(Palette.background.color)
       .navigationTitle("Stats")
       .toolbarTitleDisplayMode(.inlineLarge)
-      .toolbar { if model.vehicles.count > 1 { vehicleMenu } }
+      .toolbar { if model.vehicles.count > 1 { StageVehicleMenu() } }
     }
     .task(id: Request(vehicle: model.current?.id, period: period, revision: model.revision)) {
       guard let analysis = model.current?.analysis else { return }
@@ -48,21 +48,6 @@ struct StatsView: View {
     .padding(.horizontal, Spacing.margin)
     .padding(.vertical, Spacing.xs)
     .haptic(.selection, trigger: period)
-  }
-
-  private var vehicleMenu: some ToolbarContent {
-    ToolbarItem(placement: .topBarTrailing) {
-      Menu {
-        Picker("Vehicle", selection: Binding { model.current?.id } set: { model.preferences.vehicleOnStage = $0 }) {
-          ForEach(model.vehicles) { Text($0.vehicle.name).tag(Optional($0.id)) }
-        }
-      } label: {
-        HStack(spacing: Spacing.xxs) {
-          Text(model.current?.vehicle.name ?? "").lineLimit(1)
-          Image(systemName: "chevron.up.chevron.down").imageScale(.small)
-        }
-      }
-    }
   }
 
   private var empty: some View {

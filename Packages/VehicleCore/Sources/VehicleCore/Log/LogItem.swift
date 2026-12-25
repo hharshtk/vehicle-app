@@ -95,6 +95,9 @@ public struct LogFilter: Hashable, Sendable {
     self.search = search
   }
 
+  /// Whether it hides anything within one vehicle.
+  var isNarrowing: Bool { !kinds.isEmpty || !search.trimmingCharacters(in: .whitespaces).isEmpty }
+
   public func matches(_ item: LogItem) -> Bool {
     guard vehicleIDs.isEmpty || vehicleIDs.contains(item.vehicleID), kinds.isEmpty || kinds.contains(item.kind) else {
       return false

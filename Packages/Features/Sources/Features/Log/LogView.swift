@@ -2,43 +2,135 @@ import DesignSystem
 import SwiftUI
 import VehicleCore
 
+/// Two ways to read the same entries.
+enum LogMode: CaseIterable {
+  case journey, raw
+
+  var name: LocalizedStringKey {
+    switch self {
+    case .journey: "Journey"
+    case .raw: "Raw log"
+    }
+  }
+}
+
 struct LogView: View {
   @Environment(GarageModel.self) private var model
   @Environment(Router.self) private var router
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  #if DEBUG
+    @State private var mode = LogView.modeFromLaunchArguments
+  #else
+    @State private var mode = LogMode.journey
+  #endif
   @State private var filter = LogFilter()
   /// `nil` until the first list is ready.
   @State private var months: [LogMonth]?
+  /// `nil` until the first one is ready.
+  @State private var journey: ShownJourney?
 
   private struct Request: Equatable {
+    let mode: LogMode
+    /// The one on stage. Only the journey belongs to a single vehicle.
+    let vehicle: UUID?
     let filter: LogFilter
     let revision: Int
   }
 
+  private struct ShownJourney {
+    let journey: Journey
+    let vehicle: Vehicle
+    let request: Request
+  }
+
+  private var request: Request {
+    Request(mode: mode, vehicle: mode == .journey ? model.current?.id : nil, filter: filter, revision: model.revision)
+  }
+
   var body: some View {
+    let kinds = usedKinds
     NavigationStack {
       Group {
         if model.garage.vehicles.allSatisfy(\.log.isEmpty) {
           empty
-        } else if let months {
-          list(months)
         } else {
-          Color.clear
+          ZStack {
+            switch mode {
+            case .journey: journeyPage.transition(.opacity)
+            case .raw: rawPage.transition(.opacity)
+            }
+          }
+          .animation(Motion.tap.animation(reduceMotion: reduceMotion), value: mode)
+          .safeAreaBar(edge: .top) { bar(kinds) }
         }
       }
       .background(Palette.background.color)
       .navigationTitle("Log")
       .toolbarTitleDisplayMode(.inlineLarge)
       .searchable(text: $filter.search, prompt: "Station, shop or note")
-      .toolbar { if model.vehicles.count > 1 { vehicleFilter } }
+      .toolbar {
+        if model.vehicles.count > 1 {
+          switch mode {
+          case .journey: StageVehicleMenu()
+          case .raw: vehicleFilter
+          }
+        }
+      }
     }
-    .task(id: Request(filter: filter, revision: model.revision)) {
-      months = await Self.months(model.vehicles.map(\.analysis.history), filter)
+    .task(id: request) { await update(request) }
+    // A filter without a button could not be turned off again.
+    .onChange(of: kinds) { filter.kinds.formIntersection(kinds) }
+  }
+
+  private func update(_ request: Request) async {
+    switch request.mode {
+    case .raw:
+      let months = await Self.months(model.vehicles.map(\.analysis.history), request.filter)
+      if !Task.isCancelled { self.months = months }
+    case .journey:
+      guard let analysis = model.current?.analysis else { return }
+      let new = ShownJourney(journey: await Self.journey(analysis, request.filter), vehicle: analysis.history.vehicle, request: request)
+      guard !Task.isCancelled else { return }
+      // A new refill joins the line in front of the owner. Another vehicle or filter is simply another page.
+      let isSamePage = journey.map { $0.request.vehicle == request.vehicle && $0.request.filter == request.filter } ?? false
+      withAnimation(isSamePage && !reduceMotion ? Motion.move.animation(reduceMotion: false) : nil) { journey = new }
     }
   }
 
   @concurrent
   private static func months(_ histories: [VehicleHistory], _ filter: LogFilter) async -> [LogMonth] {
     LogMonth.list(histories, filter: filter)
+  }
+
+  @concurrent
+  private static func journey(_ analysis: VehicleAnalysis, _ filter: LogFilter) async -> Journey {
+    // The vehicle is chosen in the title, not by the filter of the raw log.
+    Journey(analysis, filter: LogFilter(kinds: filter.kinds, search: filter.search))
+  }
+
+  // MARK: Pages
+
+  @ViewBuilder private var journeyPage: some View {
+    if let current = model.current, current.log.isEmpty {
+      ContentUnavailableView {
+        Label("No entries for \(current.vehicle.name) yet", systemImage: "point.bottomleft.forward.to.point.topright.scurvepath")
+      } description: {
+        Text("Its journey starts with the first fill-up.").foregroundStyle(Palette.textSecondary.color)
+      } actions: {
+        Button("Add first entry") { router.sheet = .add(.fuel) }.buttonStyle(.primary).fixedSize()
+      }
+    } else if let journey {
+      JourneyView(journey: journey.journey, vehicle: journey.vehicle)
+        // Another vehicle starts at the top again.
+        .id(journey.vehicle.id)
+        .overlay { if journey.journey.rows.isEmpty { nothingFound } }
+    } else {
+      Color.clear
+    }
+  }
+
+  @ViewBuilder private var rawPage: some View {
+    if let months { list(months) } else { Color.clear }
   }
 
   private var empty: some View {
@@ -50,6 +142,30 @@ struct LogView: View {
       Button("Add first entry") { router.sheet = .add(.fuel) }.buttonStyle(.primary).fixedSize()
     }
   }
+
+  @ViewBuilder private var nothingFound: some View {
+    if filter.search.isEmpty {
+      ContentUnavailableView("Nothing in this filter", systemImage: "line.3.horizontal.decrease.circle")
+    } else {
+      ContentUnavailableView.search(text: filter.search)
+    }
+  }
+
+  private func bar(_ kinds: [EntryKind]) -> some View {
+    VStack(spacing: Spacing.xs) {
+      Picker("View", selection: $mode) {
+        ForEach(LogMode.allCases, id: \.self) { Text($0.name) }
+      }
+      .pickerStyle(.segmented)
+      .padding(.horizontal, Spacing.margin)
+      .haptic(.selection, trigger: mode)
+      // With one kind of entry, every filter would show the same list.
+      if kinds.count > 1 { KindFilter(kinds: kinds, selection: $filter.kinds) }
+    }
+    .padding(.vertical, Spacing.xs)
+  }
+
+  // MARK: Raw log
 
   private func list(_ months: [LogMonth]) -> some View {
     List {
@@ -63,19 +179,7 @@ struct LogView: View {
     }
     .listStyle(.plain)
     .garageForm()
-    .safeAreaBar(edge: .top) {
-      // With one kind of entry, every filter would show the same list.
-      if usedKinds.count > 1 { KindFilter(kinds: usedKinds, selection: $filter.kinds).padding(.vertical, Spacing.xs) }
-    }
-    .overlay {
-      if months.isEmpty {
-        if filter.search.isEmpty {
-          ContentUnavailableView("Nothing in this filter", systemImage: "line.3.horizontal.decrease.circle")
-        } else {
-          ContentUnavailableView.search(text: filter.search)
-        }
-      }
-    }
+    .overlay { if months.isEmpty { nothingFound } }
   }
 
   private func header(_ month: LogMonth) -> some View {
@@ -97,21 +201,13 @@ struct LogView: View {
   }
 
   private func row(_ item: LogItem) -> some View {
-    Button { router.sheet = .detail(item) } label: {
-      LogRow(item: item, showsVehicle: model.vehicles.count > 1 && filter.vehicleIDs.count != 1)
-    }
-    .buttonStyle(.plain)
-    .zoomSource(ZoomID(tab: .log, item: item.id.uuidString))
-    .plainRow()
-    .swipeActions(edge: .trailing) {
-      Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.delete(item) } }.tint(Palette.critical.color)
-      Button("Edit", systemImage: "pencil") { router.sheet = .edit(item) }.tint(Palette.textSecondary.color)
-    }
+    EntryButton(item: item, leavesAtOnce: true) { LogRow(item: item, showsVehicle: model.vehicles.count > 1 && filter.vehicleIDs.count != 1) }.plainRow()
   }
 
-  /// Only kinds that are in the log, in the order of `CategoryStyle.all`.
+  /// Only kinds that this page can show, in the order of `CategoryStyle.all`.
   private var usedKinds: [EntryKind] {
-    let used = Set(model.vehicles.flatMap(\.log).map(\.kind))
+    let vehicles = mode == .journey ? model.current.map { [$0] } ?? [] : model.vehicles
+    let used = Set(vehicles.flatMap(\.log).map(\.kind))
     let known: [EntryKind] =
       [.energy]
       + [.service, .repair, .cleaning, .insurance, .tax, .accessories, .tolls, .parking, .fines].map(EntryKind.expense)

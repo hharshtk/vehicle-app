@@ -26,6 +26,30 @@ struct SampleGarage {
     return [vehicle] + entries.sorted { $0.moment.date > $1.moment.date }.prefix(fills).map { $0 as any VehicleRecord }
   }
 
+  /// What the journey cannot measure: a missed fill, a mistyped reading, partial fills, two fuels and an empty log.
+  static func gaps(now: Moment, region: RegionDefaults) -> [any VehicleRecord] {
+    var garage = SampleGarage(now: now, region: region)
+    let start = garage.today.adding(days: -90)
+    let typo = garage.vehicle("Typo", .sedan, paint: "#1F3F8F", .petrol, odometer: 20_000, on: start, tank: 40)
+    garage.records.append(typo)
+    for (days, odometer, liters, isFull, isMissed) in [
+      (-88, 20_050, 32, true, false), (-76, 20_260, 12, false, false), (-70, 20_500, 18, true, false), (-58, 20_950, 24, true, false),
+      (-46, 29_410, 30, true, false), (-34, 21_860, 30, true, false), (-22, 22_310, 30, true, false), (-8, 23_200, 31, true, true),
+    ] as [(Int, Decimal, Decimal, Bool, Bool)] {
+      garage.fillOnce(typo, days, .petrol, odometer, Quantity(liters, .liters), isFull: isFull, isMissed: isMissed)
+    }
+    garage.expense(typo, -40, .insurance, "Yearly insurance with roadside help and zero depreciation cover", "Safe Drive", 11_400)
+
+    var both = garage.vehicle("Both", .hatchback, paint: "#12857A", .petrol, odometer: 5_000, on: start.adding(days: 1), tank: 35)
+    both.secondaryEnergy = .cng
+    garage.records.append(both)
+    garage.fillOnce(both, -40, .petrol, 5_100, Quantity(20, .liters))
+    garage.fillOnce(both, -30, .cng, 5_300, Quantity(8, .kilograms))
+    garage.fillOnce(both, -12, .petrol, 5_640, Quantity(22, .liters))
+    garage.records.append(garage.vehicle("New", .scooter, paint: "#C8102E", .petrol, odometer: 10, on: start.adding(days: 2), tank: 5))
+    return garage.records
+  }
+
   /// 10 vehicles with 500 entries each, the size the quality bar is measured with.
   static func large(now: Moment, region: RegionDefaults) -> [any VehicleRecord] {
     var garage = SampleGarage(now: now, region: region)
@@ -169,6 +193,15 @@ struct SampleGarage {
           station: stations[count % stations.count].name, stationPlaceID: stations[count % stations.count].placeID))
       day = day.adding(days: days + Int(random.next(in: -2...2)))
     }
+  }
+
+  private mutating func fillOnce(
+    _ vehicle: Vehicle, _ days: Int, _ source: EnergySource, _ odometer: Decimal, _ quantity: Quantity, isFull: Bool = true, isMissed: Bool = false
+  ) {
+    records.append(
+      EnergyEntry(
+        vehicleID: vehicle.id, moment: moment(days, 9), odometer: distance(odometer), source: source, quantity: quantity, unitPrice: 100,
+        total: Money(quantity.value * 100, region.currency), calculatedField: .total, isFull: isFull, missedPrevious: isMissed, station: "Hill Stop"))
   }
 
   private mutating func expense(

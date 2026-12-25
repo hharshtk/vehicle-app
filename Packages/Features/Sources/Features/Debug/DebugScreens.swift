@@ -63,6 +63,11 @@ extension Router {
   }
 }
 
+extension LogView {
+  /// `-log raw` opens the plain list.
+  static var modeFromLaunchArguments: LogMode { UserDefaults.standard.string(forKey: "log") == "raw" ? .raw : .journey }
+}
+
 /// `-open document` shows the details of the first one of its kind.
 extension DueView {
   static func openedFromLaunchArguments(_ model: GarageModel) -> [Upkeep] {

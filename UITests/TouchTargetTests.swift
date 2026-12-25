@@ -25,7 +25,7 @@ final class TouchTargetTests: XCTestCase {
 
   func testEveryButtonIsLargeEnough() throws {
     let screens = [
-      [], ["-tab", "log"], ["-tab", "stats"], ["-tab", "due"], ["-tab", "due", "-open", "document"], ["-tab", "due", "-open", "plan"],
+      [], ["-tab", "log"], ["-tab", "log", "-log", "raw"], ["-tab", "stats"], ["-tab", "due"], ["-tab", "due", "-open", "document"], ["-tab", "due", "-open", "plan"],
       ["-tab", "due", "-open", "payment"], ["-sheet", "vehicle"], ["-sheet", "plate"], ["-sheet", "fuel"], ["-sheet", "stations", "-select", "Hill"], ["-sheet", "stations", "-location", "refused"],
       ["-sheet", "fuel", "-choosing", "YES"], ["-sheet", "service"], ["-sheet", "payment"],
       ["-sheet", "newDocument"], ["-sheet", "newPlan"], ["-sheet", "settings"],

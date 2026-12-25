@@ -7,6 +7,7 @@ struct ColorTests {
     ("text", Palette.text), ("secondaryText", Palette.secondaryText), ("energy", Palette.energy),
     ("service", Palette.service), ("documents", Palette.documents), ("cleaning", Palette.cleaning),
     ("accessories", Palette.accessories), ("overdue", Palette.overdue),
+    ("fuel", Palette.fuel), ("distance", Palette.distance), ("expense", Palette.expense), ("good", Palette.good),
   ]
 
   func lowestContrast(_ color: ThemeColor) -> Double {
@@ -23,6 +24,17 @@ struct ColorTests {
   @Test(arguments: textColors)
   func everyTextColorIsReadable(name: String, color: ThemeColor) {
     #expect(lowestContrast(color) >= 4.5, "\(name)")
+  }
+
+  /// The surface behind a drive in the journey.
+  @Test(arguments: [Palette.text, Palette.secondaryText, Palette.distance, Palette.good])
+  func textIsReadableOnATintedSurface(color: ThemeColor) {
+    func mix(_ top: RGB, _ bottom: RGB) -> RGB {
+      func part(_ a: Double, _ b: Double) -> Double { a * Palette.tint + b * (1 - Palette.tint) }
+      return RGB(red: part(top.red, bottom.red), green: part(top.green, bottom.green), blue: part(top.blue, bottom.blue))
+    }
+    #expect(color.light.contrast(with: mix(Palette.distance.light, Palette.background.light)) >= 4.5)
+    #expect(color.dark.contrast(with: mix(Palette.distance.dark, Palette.background.dark)) >= 4.5)
   }
 
   @Test(arguments: Paint.allCases)

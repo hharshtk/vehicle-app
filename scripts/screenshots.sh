@@ -1,7 +1,7 @@
 #!/bin/bash
 # Takes screenshots of the debug app with the sample garage, several at a time.
 # Usage: scripts/screenshots.sh <output folder> [name ...]      With no names, every screen below.
-# explore is the garage with the vehicle in front.
+# log is the journey and raw-log the plain list. explore is the garage with the vehicle in front.
 # stats@0.5 starts the page halfway down, and @1 at its end. open-document, open-plan and open-payment show details.
 # stations is the map of pumps, and picker the same from a fill-up. ARGS adds launch arguments, such as
 # ARGS="-select Hill" (a chosen pump), "-pumps none|offline|slow|long" or "-location refused|approximate|unavailable".
@@ -24,13 +24,14 @@ arguments() {
     explore) echo "-garage sample -explore YES" ;;
     garage-*) echo "-garage sample -vehicle ${screen#garage-}" ;;
     log | stats | due) echo "-garage sample -tab $screen" ;;
+    raw-log) echo "-garage sample -tab log -log raw" ;;
     open-*) echo "-garage sample -tab due -open ${screen#open-}" ;;
     picker) echo "-garage sample -sheet fuel -choosing YES" ;;
     *) echo "-garage sample -sheet $screen" ;;
   esac
   [ "$screen" = "$1" ] || echo "-scroll ${1#*@}"
 }
-[ $# -gt 0 ] || set -- first-run garage log stats due fuel stations picker service expense payment odometer settings vehicle newVehicle detail edit
+[ $# -gt 0 ] || set -- first-run garage log raw-log stats due fuel stations picker service expense payment odometer settings vehicle newVehicle detail edit
 
 device="$(xcrun simctl list devices available | grep -F "    $SIMULATOR (" | head -1 | grep -Eo '[0-9A-F-]{36}')"
 if ! xcrun simctl list devices booted | grep -q "$device"; then

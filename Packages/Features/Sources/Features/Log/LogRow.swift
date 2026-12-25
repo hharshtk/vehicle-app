@@ -21,7 +21,7 @@ struct LogRow: View {
       }
       if !isLarge { Spacer(minLength: Spacing.xs) }
       VStack(alignment: isLarge ? .leading : .trailing, spacing: 2) {
-        Text(value).font(.body.weight(.semibold)).monospacedDigit()
+        Text(model.value(item)).font(.body.weight(.semibold)).monospacedDigit()
         if let economy {
           Text(economy).font(.footnote).foregroundStyle(Palette.textSecondary.color).monospacedDigit()
         }
@@ -52,15 +52,6 @@ struct LogRow: View {
     return parts.joined(separator: " · ")
   }
 
-  private var value: String {
-    if let amount = item.amount { return model.format.money(amount) }
-    guard case .reading(let reading) = item else { return "" }
-    return switch reading.kind {
-    case .manual(let distance): model.format.distance(distance)
-    case .replacement(_, let start): model.format.distance(start)
-    }
-  }
-
   private var economy: String? {
     guard let vehicle = model.vehicle(item.vehicleID), let economy = vehicle.economies[item.id] else { return nil }
     return model.format.economy(economy, in: vehicle.vehicle.economyUnit)
@@ -68,6 +59,16 @@ struct LogRow: View {
 }
 
 extension GarageModel {
+  /// What was paid, or what the odometer said.
+  func value(_ item: LogItem) -> String {
+    if let amount = item.amount { return format.money(amount) }
+    guard case .reading(let reading) = item else { return "" }
+    return switch reading.kind {
+    case .manual(let distance): format.distance(distance)
+    case .replacement(_, let start): format.distance(start)
+    }
+  }
+
   func title(_ item: LogItem) -> String {
     switch item {
     case .energy(let entry): entry.source == .electric ? String(localized: "Charge") : String(localized: "Fill-up")

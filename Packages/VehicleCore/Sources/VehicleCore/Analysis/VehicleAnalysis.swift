@@ -29,7 +29,8 @@ public struct VehicleAnalysis: Sendable {
   public let history: VehicleHistory
   public let timeline: OdometerTimeline
   public let mileage: MileageReport
-  private let entries: [EnergyEntry]
+  /// Fills in the order of the odometer timeline, without deleted ones.
+  let entries: [EnergyEntry]
   private let openingFills: Set<UUID>
 
   public init(_ history: VehicleHistory) {

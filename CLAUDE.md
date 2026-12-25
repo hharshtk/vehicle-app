@@ -79,6 +79,7 @@ Screens ask `VehicleAnalysis` in `VehicleCore` for every figure.
 10. Service is due at the earlier of date or distance. Label every predicted date "estimated".
 11. Recurring dates clamp to short months, then return to the anchor day.
 12. L/100 km is better when lower. Trends, arrows and "best tank" must respect that.
+13. The Log opens on Journey (`Journey` in `VehicleCore`): one vehicle, the one on stage, from refill to refill. It takes mileage and cost from the segments of `MileageReport` and never works them out again. A leg without a trustworthy figure says why (`Journey.Gap`) and its line is dashed when something is missing. Both readings of an odometer conflict count as doubtful. A tank is compared with up to five tanks before it, and only a change of 5% or more is shown. A filter hides rows and never changes figures: two refills with a hidden one between them have no leg.
 
 The required test cases are in the brief under "Calculation rules". All of them must stay green.
 
@@ -91,6 +92,7 @@ The required test cases are in the brief under "Calculation rules". All of them 
 - Spacing 4, 8, 12, 16, 24, 32. Radius 20 for cards, 12 for controls. Touch targets at least 44 × 44 pt: only a button's label takes touches, so use `.buttonStyle(.quiet)` for words or icons on their own; `TouchTargetTests` checks every button. No hard-coded screen widths.
 - Motion tokens: `tap` snappy 0.20 s, `move` smooth 0.35 s, `play` bouncy 0.50 s (rewards only), `count` ease-out 0.60 s, `stage` spring 0.55 s (the garage vehicle coming forward).
 - Every animation can be interrupted, never blocks input and has a Reduce Motion version. Do not animate blur, or layout on large lists. Stop continuous drawing in the background, under a sheet or in Low Power Mode.
+- Journey rows are told apart by colour, size and symbol together: `Palette.fuel` for refills, `Palette.distance` for drives (the only tinted surface, distance is the main figure), `Palette.expense` for the rest. Better efficiency is `good`; worse stays neutral, because orange means fuel and red means errors. Every number there has a label (`JourneyFigure`), and a comparison names what it is compared with.
 - Never use colour or animation alone to carry information.
 - Every screen has loading, empty, error and long-text states.
 

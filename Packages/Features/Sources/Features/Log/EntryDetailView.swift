@@ -18,7 +18,7 @@ struct EntryDetailView: View {
         VStack(spacing: Spacing.l) {
           VStack(spacing: Spacing.xxs) {
             CategoryBadge(style)
-            Text(hero).heroFigure().lineLimit(1).minimumScaleFactor(0.4)
+            Text(model.value(item)).heroFigure().lineLimit(1).minimumScaleFactor(0.4)
             Text(model.format.dayAndTime(item.moment)).font(.subheadline).foregroundStyle(Palette.secondaryText.color)
           }
           .frame(maxWidth: .infinity)
@@ -53,16 +53,6 @@ struct EntryDetailView: View {
       }
     }
     .presentationDetents([.medium, .large])
-  }
-
-  /// What was paid, or what the odometer said.
-  private var hero: String {
-    if let amount = item.amount { return model.format.money(amount) }
-    guard case .reading(let reading) = item else { return "" }
-    return switch reading.kind {
-    case .manual(let distance): model.format.distance(distance)
-    case .replacement(_, let start): model.format.distance(start)
-    }
   }
 
   struct Fact {

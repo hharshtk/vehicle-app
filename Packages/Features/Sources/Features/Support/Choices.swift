@@ -225,3 +225,23 @@ struct CurrencyRow: View {
     .sheet(isPresented: $isOpen) { NavigationStack { CurrencyList(selection: $currency) } }
   }
 }
+
+/// Chooses the vehicle on stage, on pages about a single vehicle.
+struct StageVehicleMenu: ToolbarContent {
+  @Environment(GarageModel.self) private var model
+
+  var body: some ToolbarContent {
+    ToolbarItem(placement: .topBarTrailing) {
+      Menu {
+        Picker("Vehicle", selection: Binding { model.current?.id } set: { model.preferences.vehicleOnStage = $0 }) {
+          ForEach(model.vehicles) { Text($0.vehicle.name).tag(Optional($0.id)) }
+        }
+      } label: {
+        HStack(spacing: Spacing.xxs) {
+          Text(model.current?.vehicle.name ?? "").lineLimit(1)
+          Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+        }
+      }
+    }
+  }
+}
