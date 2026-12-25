@@ -114,6 +114,51 @@ struct JourneyMark: View {
   }
 }
 
+/// Keeps the line going past a row that has no symbol of its own.
+struct NoMark: View {
+  var body: some View {
+    Color.clear.frame(width: 1, height: 1).anchorPreference(key: MarkCenter.self, value: .center) { $0 }.accessibilityHidden(true)
+  }
+}
+
+/// The odometer moving on, from one refill to the next.
+struct OdometerRoute: View {
+  let odometer: JourneyText.Odometer
+  /// Dashed like the line beside it, when something on the way is missing.
+  let isBroken: Bool
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: Spacing.xs) {
+        Text("Odometer \(odometer.from)").fixedSize()
+        track.frame(minWidth: 28, maxWidth: .infinity)
+        Text(odometer.to).fixedSize()
+      }
+      Text("Odometer \(odometer.from) to \(odometer.to)")
+    }
+    .font(.footnote)
+    .foregroundStyle(Palette.textSecondary.color)
+  }
+
+  private var track: some View {
+    HStack(spacing: 0) {
+      Circle().frame(width: 5, height: 5)
+      Line().stroke(style: StrokeStyle(lineWidth: 1.5, lineCap: isBroken ? .round : .butt, dash: isBroken ? [1.5, 4.5] : [])).frame(height: 5)
+      Image(systemName: "chevron.forward").font(.system(size: 8, weight: .heavy))
+    }
+    .foregroundStyle(Palette.distance.color.opacity(0.7))
+  }
+
+  private struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+      Path { path in
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+      }
+    }
+  }
+}
+
 /// A figure and its name. No number of the journey stands without one.
 struct JourneyFigure: Identifiable, Equatable {
   let name: String

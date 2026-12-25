@@ -11,6 +11,8 @@ public struct Journey: Sendable {
       case leg(Leg)
       /// An expense or an odometer reading.
       case event(LogItem)
+      /// Stands above everything that happened in it.
+      case month(Month)
       /// Where the owner began to keep track.
       case start(Distance, Moment)
     }
@@ -18,6 +20,7 @@ public struct Journey: Sendable {
     public enum ID: Hashable, Sendable {
       case item(UUID)
       case leg(to: UUID)
+      case month(CalendarDate)
       case start
     }
 
@@ -26,17 +29,42 @@ public struct Journey: Sendable {
     /// The line to the row above and below. `nil` at the ends.
     public fileprivate(set) var above: Line?
     public fileprivate(set) var below: Line?
+
+    fileprivate var isMonth: Bool { if case .month = content { true } else { false } }
   }
 
   /// Broken where something is missing: a fill-up, a sound odometer reading, or a refill the filter hides.
   public enum Line: Hashable, Sendable { case whole, broken }
 
+  /// What one month came to.
+  public struct Month: Hashable, Sendable {
+    /// The first day of the month.
+    public let start: CalendarDate
+    /// Estimated between readings at both ends of the month, as in Stats. `nil` when there is none, or a reading is in doubt.
+    public let kilometers: Decimal?
+    public let fuel: CurrencyTotals
+    public let other: CurrencyTotals
+  }
+
   /// From one refill to the next, whichever kind they are.
   public struct Leg: Hashable, Sendable {
+    /// What the dashboard showed at both ends, as typed.
+    public struct Odometer: Hashable, Sendable {
+      public let from: Distance
+      public let to: Distance
+
+      public init(from: Distance, to: Distance) {
+        self.from = from
+        self.to = to
+      }
+    }
+
     public let startedAt: Moment
     public let endedAt: Moment
     /// `nil` when the odometer readings do not give one.
     public let kilometers: Decimal?
+    /// `nil` when the odometer was replaced on the way, because the two do not belong together.
+    public let odometer: Odometer?
     public let days: Int
     /// The figures of the tank that the refill at the end finished.
     public let tank: Tank?
@@ -84,9 +112,13 @@ public struct Journey: Sendable {
   /// Newest first.
   public let rows: [Row]
 
-  /// - Parameter filter: Hides rows. The figures of the others always come from the whole history.
-  public init(_ analysis: VehicleAnalysis, filter: LogFilter = LogFilter()) {
-    let legs = Self.legs(analysis)
+  /// - Parameters:
+  ///   - filter: Hides rows, and the months. The figures of the others always come from the whole history.
+  ///   - timeZone: Where a month begins and ends.
+  public init(_ analysis: VehicleAnalysis, filter: LogFilter = LogFilter(), timeZone: TimeZone) {
+    // Nobody can tell which reading of a pair is the wrong one, so both are in doubt.
+    let doubtful = Set(analysis.timeline.conflicts.flatMap { [$0.earlier.recordID, $0.later.recordID] })
+    let legs = Self.legs(analysis, doubtful: doubtful)
     let entries = analysis.entries
     let previous = Dictionary(uniqueKeysWithValues: zip(entries.dropFirst().map(\.id), entries))
     let items = Self.ordered(analysis)
@@ -95,13 +127,23 @@ public struct Journey: Sendable {
     /// The line below the last refill that was passed, and whether one was hidden since the last row.
     var (line, isHiding) = (Line.whole, false)
     func add(_ id: Row.ID, _ content: Row.Content) {
-      let above: Line? = rows.isEmpty ? nil : isHiding ? .broken : line
+      // The line starts with the first entry, below the name of its month.
+      let isFirst = rows.isEmpty || (rows.count == 1 && rows[0].isMonth)
+      let above: Line? = isFirst ? nil : isHiding ? .broken : line
       if let above { rows[rows.count - 1].below = above }
       rows.append(Row(id: id, content: content, above: above))
       isHiding = false
     }
 
+    let months = filter.isNarrowing ? [:] : Self.months(items, analysis, doubtful: doubtful, timeZone: timeZone)
+    var month: CalendarDate?
     for item in items {
+      let start = item.moment.localDate.startOfMonth
+      if start != month, let found = months[start] {
+        month = start
+        // Entries made on both sides of a time zone can go back and forth between two months.
+        if !rows.contains(where: { $0.id == .month(start) }) { add(.month(start), .month(found)) }
+      }
       let isShown = filter.matches(item)
       guard case .energy(let entry) = item else {
         if isShown { add(.item(item.id), .event(item)) }
@@ -130,11 +172,33 @@ public struct Journey: Sendable {
       .map(\.item)
   }
 
+  private static func months(
+    _ items: [LogItem], _ analysis: VehicleAnalysis, doubtful: Set<UUID>, timeZone: TimeZone
+  ) -> [CalendarDate: Month] {
+    let points = analysis.timeline.points
+    let inDoubt = points.indices.filter { doubtful.contains(points[$0].recordID) }
+    func isDoubtful(_ interval: DateInterval) -> Bool {
+      // The readings just outside count too, because the ends of the month are estimated from them.
+      inDoubt.contains { index in
+        let previous = index > points.startIndex ? points[index - 1].moment.date : .distantPast
+        let next = index + 1 < points.endIndex ? points[index + 1].moment.date : .distantFuture
+        return previous < interval.end && next > interval.start
+      }
+    }
+    return Dictionary(grouping: items) { $0.moment.localDate.startOfMonth }.reduce(into: [:]) { months, group in
+      let interval = group.key.month(in: timeZone)
+      let kilometers = analysis.kilometers(in: interval)
+      months[group.key] = Month(
+        start: group.key, kilometers: kilometers > 0 && !isDoubtful(interval) ? kilometers : nil,
+        fuel: CurrencyTotals(group.value.filter { $0.kind == .energy }.compactMap(\.amount)),
+        other: CurrencyTotals(group.value.filter { $0.kind != .energy }.compactMap(\.amount)))
+    }
+  }
+
   /// Each leg by the refill at its end.
-  private static func legs(_ analysis: VehicleAnalysis) -> [UUID: Leg] {
+  private static func legs(_ analysis: VehicleAnalysis, doubtful: Set<UUID>) -> [UUID: Leg] {
     let (entries, timeline) = (analysis.entries, analysis.timeline)
-    // Nobody can tell which reading of a pair is the wrong one, so both are in doubt.
-    let doubtful = Set(timeline.conflicts.flatMap { [$0.earlier.recordID, $0.later.recordID] })
+    let replacements = timeline.points.filter { $0.source == .replacement }.map(\.moment.date)
     let tanks = tanks(analysis, doubtful: doubtful)
     let segments = Dictionary(analysis.mileage.segments.map { ($0.endEntryID, $0) }, uniquingKeysWith: { $1 })
 
@@ -163,6 +227,7 @@ public struct Journey: Sendable {
         }
       legs[end.id] = Leg(
         startedAt: start.moment, endedAt: end.moment, kilometers: isDoubtful || distance <= 0 ? nil : distance,
+        odometer: replacements.contains { $0 >= start.moment.date && $0 < end.moment.date } ? nil : .init(from: start.odometer, to: end.odometer),
         days: max(0, end.moment.localDate.days(since: start.moment.localDate)), tank: gap == nil ? tank : nil, gap: gap)
     }
     return legs

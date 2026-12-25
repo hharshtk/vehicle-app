@@ -5,13 +5,25 @@ import VehicleCore
 @Suite("Journey")
 struct JourneyTests {
   /// Rows in short words, newest first, so a test reads like the screen.
-  func rows(_ garage: Garage, _ filter: LogFilter = LogFilter()) -> [Journey.Row] { Journey(garage.analysis, filter: filter).rows }
+  /// The months between them have their own tests.
+  func rows(_ garage: Garage, _ filter: LogFilter = LogFilter()) -> [Journey.Row] {
+    allRows(garage, filter).filter { if case .month = $0.content { false } else { true } }
+  }
+
+  func allRows(_ garage: Garage, _ filter: LogFilter = LogFilter()) -> [Journey.Row] {
+    Journey(garage.analysis, filter: filter, timeZone: .gmt).rows
+  }
+
+  func months(_ garage: Garage, _ filter: LogFilter = LogFilter()) -> [Journey.Month] {
+    allRows(garage, filter).compactMap { if case .month(let month) = $0.content { month } else { nil } }
+  }
 
   func kinds(_ rows: [Journey.Row]) -> [String] {
     rows.map {
       switch $0.content {
       case .refill: "refill"
       case .leg: "leg"
+      case .month: "month"
       case .event: "event"
       case .start: "start"
       }
@@ -54,7 +66,7 @@ struct JourneyTests {
 
   @Test func figuresMatchTheMileageReport() {
     let analysis = Garage.brief().analysis
-    let shown = Journey(analysis).rows.compactMap { row -> Economy? in
+    let shown = Journey(analysis, timeZone: .gmt).rows.compactMap { row -> Economy? in
       if case .leg(let leg) = row.content { leg.tank?.economy } else { nil }
     }
     #expect(shown.reversed() == analysis.mileage.segments.compactMap(\.economy))
@@ -120,6 +132,92 @@ struct JourneyTests {
     #expect(legs(garage)[0].kilometers == 400)
     #expect(legs(garage)[0].tank?.economy.value(in: .kmPerLiter) == 16)
     #expect(kinds(rows(garage)) == ["refill", "leg", "event", "refill", "start"])
+  }
+
+  @Test func aLegKnowsBothReadings() {
+    var garage = Garage()
+    garage.fill("2026-01-05", 10_100, 30)
+    garage.fill("2026-01-15", 10_550, 30)
+    #expect(legs(garage)[0].odometer == Journey.Leg.Odometer(from: .km(10_100), to: .km(10_550)))
+  }
+
+  /// Also when they do not match, because then someone has to look at them.
+  @Test func readingsThatDoNotMatchAreStillShown() {
+    var garage = Garage()
+    garage.fill("2026-01-05", 90_000, 30)
+    garage.fill("2026-01-15", 10_550, 30)
+    #expect(legs(garage)[0].odometer == Journey.Leg.Odometer(from: .km(90_000), to: .km(10_550)))
+  }
+
+  /// 10,100 to 200 would look like a mistake.
+  @Test func aLegWithANewOdometerHasNoReadings() {
+    var garage = Garage()
+    garage.fill("2026-01-05", 10_100, 30)
+    garage.replaceOdometer("2026-01-10", oldFinal: 10_300, newStart: 0)
+    garage.fill("2026-01-15", 200, 25)
+    #expect(legs(garage)[0].odometer == nil)
+    #expect(legs(garage)[0].kilometers == 400)
+  }
+
+  // MARK: Months
+
+  @Test func aMonthAddsUpWhatHappenedInIt() throws {
+    var garage = Garage()
+    garage.fill("2026-01-10", 10_100, 30)
+    garage.fill("2026-01-20", 10_500, 20)
+    garage.spend("2026-01-25", 500, .insurance)
+    garage.spend("2026-01-26", 40, .parking, currency: "EUR")
+    garage.fill("2026-02-10", 10_920, 30)
+    let months = months(garage)
+    #expect(months.map(\.start) == [day("2026-02-01"), day("2026-01-01")])
+    #expect(months[1].fuel.all == [Money(5_000, "INR")])
+    #expect(months[1].other.all == [Money(40, "EUR"), Money(500, "INR")])
+    #expect(months[0].other.all.isEmpty)
+    #expect(kinds(allRows(garage)) == ["month", "refill", "leg", "month", "event", "event", "refill", "leg", "refill", "start"])
+  }
+
+  /// The same estimate at the ends of a month as in Stats, so both screens say the same.
+  @Test func theDistanceOfAMonthIsTheOneInStats() {
+    var garage = Garage()
+    garage.fill("2026-01-10", 10_100, 30)
+    garage.fill("2026-02-10", 10_920, 30)
+    let analysis = garage.analysis
+    let report = StatsReport(analysis, period: .all, today: day("2026-02-20"), timeZone: .gmt)
+    #expect(months(garage).reversed().map(\.kilometers) == report.months.map(\.kilometers))
+  }
+
+  @Test func aMonthWithADoubtfulReadingHasNoDistance() {
+    var garage = Garage()
+    garage.fill("2026-01-10", 10_100, 30)
+    garage.fill("2026-02-10", 90_000, 30)
+    garage.fill("2026-03-10", 10_900, 30)
+    garage.fill("2026-04-10", 11_300, 30)
+    garage.fill("2026-05-10", 11_700, 30)
+    // January and April touch a wrong reading on the other side of their border.
+    #expect(months(garage).map { $0.kilometers == nil } == [false, true, true, true, true])
+    #expect(months(garage)[2].fuel["INR"] == Money(3_000, "INR"))
+  }
+
+  @Test func aMonthWithoutDrivingShowsNoDistance() {
+    var garage = Garage()
+    garage.spend("2026-01-10", 500, .insurance)
+    #expect(months(garage)[0].kilometers == nil)
+  }
+
+  /// A sum over rows that are hidden would not match what is on screen.
+  @Test func aFilterHidesTheMonths() {
+    #expect(months(.brief(), LogFilter(kinds: [.energy])).isEmpty)
+    #expect(months(.brief(), LogFilter(search: "x")).isEmpty)
+  }
+
+  @Test func theLineRunsPastAMonthButStartsBelowTheFirst() {
+    var garage = Garage()
+    garage.fill("2026-01-10", 10_100, 30)
+    garage.fill("2026-02-10", 10_920, 30)
+    let all = allRows(garage)
+    #expect(kinds(all) == ["month", "refill", "leg", "month", "refill", "start"])
+    #expect(all.map(\.above) == [nil, nil, .whole, .whole, .whole, .whole])
+    #expect(all.map(\.below) == [nil, .whole, .whole, .whole, .whole, nil])
   }
 
   // MARK: Cost, fuels and vehicles
@@ -295,7 +393,7 @@ struct JourneyTests {
     let first = day("2016-01-02")
     for index in 0..<500 { garage.fill(first.adding(days: index * 7).description, Decimal(index * 420), 30, full: index % 4 != 3) }
     let analysis = garage.analysis
-    let time = ContinuousClock().measure { #expect(Journey(analysis).rows.count == 1_000) }
+    let time = ContinuousClock().measure { #expect(Journey(analysis, timeZone: .gmt).rows.count > 1_000) }
     #expect(time < .milliseconds(500), "Took \(time)")
   }
 }

@@ -32,9 +32,6 @@ final class JourneyTests: XCTestCase {
     XCTAssertTrue(button("Fill-up, ").waitForExistence(timeout: 5))
     XCTAssertTrue(text("Distance driven").exists)
     XCTAssertFalse(button("Charge").exists, "One vehicle at a time")
-    app.swipeUp()
-    XCTAssertTrue(text("further per litre than the").waitForExistence(timeout: 5))
-    keepScreenshot("trend")
 
     app.segmentedControls.buttons["Raw log"].tap()
     XCTAssertTrue(button("Charge").waitForExistence(timeout: 5), "Every vehicle")
@@ -42,22 +39,43 @@ final class JourneyTests: XCTestCase {
     XCTAssertTrue(button("Fill-up, ").waitForExistence(timeout: 5))
   }
 
+  func testADriveOpensAndCloses() throws {
+    let drive = app.buttons.matching(NSPredicate(format: "label CONTAINS 'further per litre than the'")).firstMatch
+    XCTAssertTrue(drive.waitForExistence(timeout: 5))
+    let height = drive.frame.height
+    drive.tap()
+    sleep(1)
+    XCTAssertGreaterThan(drive.frame.height, height + 40)
+    keepScreenshot("open drive")
+    drive.tap()
+    sleep(1)
+    XCTAssertEqual(drive.frame.height, height, accuracy: 1)
+    XCTAssertFalse(app.buttons["Edit"].exists, "It is not an entry, so nothing else opens")
+  }
+
   func testChangingTheVehicle() throws {
     app.buttons["Ruby"].firstMatch.tap()
     app.buttons["Big Blue"].firstMatch.tap()
     XCTAssertTrue(button("Charge, ").waitForExistence(timeout: 5))
     XCTAssertFalse(button("Fill-up, ").exists)
-    // Ruby has fines, Big Blue has none.
-    XCTAssertFalse(app.buttons["Fines"].exists)
     keepScreenshot("electric")
+    // Ruby has fines, Big Blue has none.
+    app.buttons["Filter"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["Cleaning"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Fines"].exists)
   }
 
   func testSearchAndFilter() throws {
+    app.buttons["Filter"].firstMatch.tap()
     app.buttons["Service"].firstMatch.tap()
     XCTAssertTrue(button("Oil change").waitForExistence(timeout: 5))
     XCTAssertTrue(button("Fill-up, ").waitForNonExistence(timeout: 5))
+    keepScreenshot("filtered")
     app.buttons["All"].firstMatch.tap()
+    XCTAssertTrue(button("Fill-up, ").waitForExistence(timeout: 5))
     let search = app.searchFields.firstMatch
+    if !search.exists { app.buttons["Search"].firstMatch.tap() }
+    XCTAssertTrue(search.waitForExistence(timeout: 5))
     search.tap()
     search.typeText("Hill")
     XCTAssertTrue(text("Hill Stop").waitForExistence(timeout: 5))
@@ -107,6 +125,7 @@ final class JourneyTests: XCTestCase {
     app.launch()
     let refill = button("Fill-up, ")
     XCTAssertTrue(refill.waitForExistence(timeout: 10))
+    sleep(1)  // The page has only just appeared.
     refill.swipeLeft()
     app.buttons["Delete"].firstMatch.tap()
     XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 5))

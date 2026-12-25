@@ -68,7 +68,9 @@ struct LogView: View {
       .navigationTitle("Log")
       .toolbarTitleDisplayMode(.inlineLarge)
       .searchable(text: $filter.search, prompt: "Station, shop or note")
+      .searchToolbarBehavior(.minimize)
       .toolbar {
+        if mode == .journey && kinds.count > 1 { kindMenu(kinds) }
         if model.vehicles.count > 1 {
           switch mode {
           case .journey: StageVehicleMenu()
@@ -89,7 +91,7 @@ struct LogView: View {
       if !Task.isCancelled { self.months = months }
     case .journey:
       guard let analysis = model.current?.analysis else { return }
-      let new = ShownJourney(journey: await Self.journey(analysis, request.filter), vehicle: analysis.history.vehicle, request: request)
+      let new = ShownJourney(journey: await Self.journey(analysis, request.filter, model.context.timeZone()), vehicle: analysis.history.vehicle, request: request)
       guard !Task.isCancelled else { return }
       // A new refill joins the line in front of the owner. Another vehicle or filter is simply another page.
       let isSamePage = journey.map { $0.request.vehicle == request.vehicle && $0.request.filter == request.filter } ?? false
@@ -103,9 +105,9 @@ struct LogView: View {
   }
 
   @concurrent
-  private static func journey(_ analysis: VehicleAnalysis, _ filter: LogFilter) async -> Journey {
+  private static func journey(_ analysis: VehicleAnalysis, _ filter: LogFilter, _ timeZone: TimeZone) async -> Journey {
     // The vehicle is chosen in the title, not by the filter of the raw log.
-    Journey(analysis, filter: LogFilter(kinds: filter.kinds, search: filter.search))
+    Journey(analysis, filter: LogFilter(kinds: filter.kinds, search: filter.search), timeZone: timeZone)
   }
 
   // MARK: Pages
@@ -120,7 +122,10 @@ struct LogView: View {
         Button("Add first entry") { router.sheet = .add(.fuel) }.buttonStyle(.primary).fixedSize()
       }
     } else if let journey {
-      JourneyView(journey: journey.journey, vehicle: journey.vehicle)
+      JourneyView(
+        journey: journey.journey, vehicle: journey.vehicle,
+        isSearching: !journey.request.filter.search.trimmingCharacters(in: .whitespaces).isEmpty
+      )
         // Another vehicle starts at the top again.
         .id(journey.vehicle.id)
         .overlay { if journey.journey.rows.isEmpty { nothingFound } }
@@ -159,10 +164,27 @@ struct LogView: View {
       .pickerStyle(.segmented)
       .padding(.horizontal, Spacing.margin)
       .haptic(.selection, trigger: mode)
-      // With one kind of entry, every filter would show the same list.
-      if kinds.count > 1 { KindFilter(kinds: kinds, selection: $filter.kinds) }
+      // With one kind of entry, every filter would show the same list. The journey has a menu, and shows these only to turn
+      // a filter off again.
+      if kinds.count > 1 && (mode == .raw || !filter.kinds.isEmpty) { KindFilter(kinds: kinds, selection: $filter.kinds) }
     }
-    .padding(.vertical, Spacing.xs)
+    .padding(.vertical, mode == .raw || !filter.kinds.isEmpty ? Spacing.xs : Spacing.xxs)
+  }
+
+  private func kindMenu(_ kinds: [EntryKind]) -> some ToolbarContent {
+    ToolbarItem(placement: .topBarTrailing) {
+      Menu("Filter", systemImage: "line.3.horizontal.decrease") {
+        Picker("Filter", selection: Binding { filter.kinds.first } set: { choice in
+          withAnimation(Motion.move.animation(reduceMotion: reduceMotion)) { filter.kinds = choice.map { [$0] } ?? [] }
+        }) {
+          Text("All").tag(EntryKind?.none)
+          ForEach(kinds, id: \.self) { kind in
+            let style = model.style(kind)
+            Label { Text(style.name) } icon: { Image(systemName: style.symbol) }.tag(Optional(kind))
+          }
+        }
+      }
+    }
   }
 
   // MARK: Raw log
