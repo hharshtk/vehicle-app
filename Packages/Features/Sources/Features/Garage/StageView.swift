@@ -60,10 +60,15 @@ struct StageView: View {
   /// Large, in the middle.
   let isForward: Bool
   let control: StageControl
+  /// Waiting beside the page on screen. It is drawn, so that a swipe brings it in whole, but dark and still.
+  let isBeside: Bool
   let explore: () -> Void
   let leave: () -> Void
 
   private var is3D: Bool { ModelStage.canShow(snapshot.vehicle.bodyType) }
+
+  /// With several vehicles a sideways drag belongs to the page, which goes to the next one.
+  private var touch: StageTouch { isForward ? .free : model.vehicles.count > 1 ? .tapOnly : .glance }
 
   var body: some View {
     let size = placement.size
@@ -85,16 +90,14 @@ struct StageView: View {
 
   private var stage: some View {
     CarStageView(
-      look: snapshot.look, headlights: model.lights.level, active: router.tab == .garage && router.sheet == nil,
-      hasBackdrop: false, touch: isForward ? .free : .glance, facesLeading: true,
+      look: snapshot.look, headlights: isBeside ? 0 : model.lights.level, active: router.tab == .garage && router.sheet == nil,
+      hasBackdrop: false, touch: touch, facesLeading: true,
       // A vehicle that was just added is already on stage.
-      arrives: model.lights.level == 0, control: control, onTap: isForward ? nil : explore,
+      arrives: !isBeside && model.lights.level == 0, staysDrawn: true, control: control, onTap: isForward ? nil : explore,
       onPlateTap: isForward ? { router.sheet = .plate(snapshot.id) } : nil
     )
-    .id(snapshot.id)
-    .transition(.opacity)
-    .animation(Motion.move.animation(reduceMotion: reduceMotion), value: snapshot.id)
     .accessibilityElement()
+    .accessibilityHidden(isBeside)
     .accessibilityLabel(label)
     .accessibilityValue(is3D ? control.side.words : "")
     .accessibilityHint(hint)

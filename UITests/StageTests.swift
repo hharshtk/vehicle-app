@@ -107,7 +107,63 @@ final class StageTests: XCTestCase {
     XCTAssertTrue(back.waitForNonExistence(timeout: 5))
   }
 
+  private func swipe(from: CGVector, to: CGVector) {
+    app.coordinate(withNormalizedOffset: from).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: to))
+    sleep(1)
+  }
+
+  func testASwipeGoesToTheNextVehicle() throws {
+    func shows(_ name: String) -> Bool { app.navigationBars[name].waitForExistence(timeout: 5) }
+    XCTAssertTrue(shows("Ruby"))
+    keepScreenshot("first vehicle")
+    // Across the vehicle itself.
+    swipe(from: CGVector(dx: 0.85, dy: 0.45), to: CGVector(dx: 0.15, dy: 0.45))
+    XCTAssertTrue(shows("Minty"), "A swipe to the left goes to the next vehicle")
+    XCTAssertEqual(app.buttons.matching(identifier: "Update odometer").count, 1, "VoiceOver finds only the page on screen")
+    XCTAssertFalse(back.exists, "A swipe is not a tap")
+    keepScreenshot("second vehicle")
+    // Across the figures, which are buttons.
+    let odometer = app.buttons["Update odometer"].firstMatch.frame.midY / app.frame.height
+    swipe(from: CGVector(dx: 0.1, dy: odometer), to: CGVector(dx: 0.9, dy: odometer))
+    XCTAssertTrue(shows("Ruby"), "A swipe to the right goes back")
+    XCTAssertFalse(app.textFields.firstMatch.exists, "The button under the finger let go")
+    swipe(from: CGVector(dx: 0.1, dy: 0.45), to: CGVector(dx: 0.9, dy: 0.45))
+    XCTAssertTrue(shows("Ruby"), "There is nothing before the first")
+    XCTAssertEqual(view, start, "A swipe does not turn the vehicle")
+  }
+
+  func testSwipesInARowReachTheLast() throws {
+    for _ in 0..<2 {
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.45)).press(
+        forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.45)), withVelocity: .fast,
+        thenHoldForDuration: 0)
+    }
+    XCTAssertTrue(app.navigationBars["Big Blue"].waitForExistence(timeout: 5))
+  }
+
+  func testAVehicleSwipedToStillTurns() throws {
+    swipe(from: CGVector(dx: 0.85, dy: 0.45), to: CGVector(dx: 0.15, dy: 0.45))
+    XCTAssertTrue(app.navigationBars["Minty"].waitForExistence(timeout: 5))
+    sleep(2)
+    bringForward()
+    app.buttons["Turn right"].tap()
+    waitForView({ $0 != self.start }, "The buttons turn the vehicle that is on stage now")
+    // Up close a sideways drag turns it, and does not change the vehicle.
+    swipe(from: CGVector(dx: 0.85, dy: 0.45), to: CGVector(dx: 0.15, dy: 0.45))
+    XCTAssertTrue(app.navigationBars["Minty"].exists)
+    back.tap()
+    XCTAssertTrue(back.waitForNonExistence(timeout: 5))
+    sleep(1)
+    swipe(from: CGVector(dx: 0.85, dy: 0.45), to: CGVector(dx: 0.15, dy: 0.45))
+    XCTAssertTrue(app.navigationBars["Big Blue"].waitForExistence(timeout: 5), "Back in the overview a swipe works again")
+  }
+
+  /// With one vehicle there is nothing to swipe to, so a drag turns it where it stands.
   func testTheVehicleTurnsBesideTheFigures() throws {
+    app.launchArguments[1] = "new"
+    app.launch()
+    XCTAssertTrue(stage.waitForExistence(timeout: 10))
+    sleep(2)
     // Only the first half of the stage is on screen.
     drag(from: CGVector(dx: 0.45, dy: 0.6), to: CGVector(dx: 0.1, dy: 0.6))
     waitForView({ $0 != self.start }, "A drag turns the vehicle")

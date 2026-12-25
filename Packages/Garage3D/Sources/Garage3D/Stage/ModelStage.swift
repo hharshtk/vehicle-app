@@ -21,6 +21,11 @@ public struct ModelStage: VehicleStage {
 
   public static func canShow(_ type: BodyType) -> Bool { true }
 
+  /// Builds the models of vehicles that may come on stage, so that they are there at once.
+  public static func prepare(_ types: [BodyType]) async {
+    for type in types where !Task.isCancelled { _ = await Studio.shared.prepare(type) }
+  }
+
   public init(_ look: VehicleLook, headlights: Double, control: StageControl) {
     (self.look, self.headlights, self.control) = (look, headlights, control)
   }
@@ -88,7 +93,7 @@ final class StageCanvas: UIView {
   var onPlate: (() -> Void)?
   var touch = StageTouch.page {
     // Without a double tap to wait for, a tap answers at once.
-    didSet { doubleTap?.isEnabled = touch != .glance }
+    didSet { doubleTap?.isEnabled = touch == .page || touch == .free }
   }
   private weak var doubleTap: UITapGestureRecognizer?
 
@@ -142,7 +147,6 @@ final class StageCanvas: UIView {
     link?.invalidate()
     link = nil
     isRunning = false
-    control.send = nil
   }
 
   // MARK: Drawing
@@ -233,7 +237,7 @@ final class StageCanvas: UIView {
   // MARK: Touch
 
   override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-    guard touch == .glance else { return super.point(inside: point, with: event) }
+    guard touch == .glance || touch == .tapOnly else { return super.point(inside: point, with: event) }
     // The empty wall above the vehicle and the floor below it belong to the page.
     return CGRect(x: 0, y: bounds.height * 0.3, width: bounds.width, height: bounds.height * 0.55).contains(point)
   }
@@ -302,11 +306,14 @@ final class StageCanvas: UIView {
 
 extension StageCanvas: UIGestureRecognizerDelegate {
   override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+    // UIKit also asks about the gestures of the page around the vehicle, which are not for it to refuse.
+    guard gesture.view === self else { return true }
+    let isDrag = gesture is UIPanGestureRecognizer || gesture is UIPinchGestureRecognizer
     // Low Power Mode asks for no drawing. The buttons still turn the vehicle, one picture at a time.
-    if isLowPower, gesture is UIPanGestureRecognizer || gesture is UIPinchGestureRecognizer { return false }
+    if isDrag, isLowPower || touch == .tapOnly { return false }
     if touch == .glance, gesture is UIPinchGestureRecognizer { return false }
     // The page scrolls when a finger moves up or down. Once a turn has begun, it follows the finger in every direction.
-    guard let pan = gesture as? UIPanGestureRecognizer, pan.view === self, touch != .free else { return true }
+    guard let pan = gesture as? UIPanGestureRecognizer, touch != .free else { return true }
     let speed = pan.velocity(in: self)
     return abs(speed.x) > abs(speed.y)
   }

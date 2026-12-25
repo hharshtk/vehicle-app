@@ -24,6 +24,12 @@ public enum Motion: String, CaseIterable, Sendable {
     }
   }
 
+  /// Carries on at the speed of a finger that lets go.
+  /// - Parameter velocity: That speed as a share of the way still to go, per second.
+  public func animation(reduceMotion: Bool, velocity: Double) -> Animation {
+    reduceMotion ? animation(reduceMotion: true) : .interpolatingSpring(duration: duration, bounce: 0, initialVelocity: velocity)
+  }
+
   /// - Parameter reduceMotion: Pass the environment's `accessibilityReduceMotion`. The result is a
   ///   plain fade, so also swap movement for opacity where it is used.
   public func animation(reduceMotion: Bool) -> Animation {

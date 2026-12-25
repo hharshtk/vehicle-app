@@ -29,6 +29,8 @@ public protocol VehicleStage: View {
 
 /// What fingers can do with the vehicle.
 public enum StageTouch: Sendable {
+  /// Next to content that takes the drags, such as a page that is swiped: only a tap on the vehicle.
+  case tapOnly
   /// Next to other content: a sideways drag turns it, and only the vehicle itself takes touches.
   case glance
   /// On a page that scrolls: a sideways drag turns it, and a pinch comes closer.

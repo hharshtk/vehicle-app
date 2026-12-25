@@ -16,7 +16,7 @@ struct Picture {
   let bytes: [UInt8]
 
   @MainActor
-  static func of(_ scene: Studio.Scene, width: Int = 1179, height: Int = 900) async throws -> Picture {
+  static func of(_ scene: Studio.Scene, width: Int = 1179, height: Int = 900, times: Int = 4) async throws -> Picture {
     let studio = Studio.shared
     let isReady = await studio.prepare(scene.look.type)
     try #require(isReady)
@@ -26,7 +26,7 @@ struct Picture {
     description.storageMode = .shared
     let texture = try #require(device.makeTexture(descriptor: description))
     // Textures and shaders arrive over the first few pictures.
-    for _ in 0..<4 {
+    for _ in 0..<times {
       await withCheckedContinuation { done in
         do { try studio.draw(scene, into: texture, after: 1 / 60) { done.resume() } } catch { done.resume() }
       }
@@ -117,6 +117,17 @@ struct RenderTests {
     #expect(try await small(.init(look: look(), headlights: 1)).difference(from: still) > 0.0005)
     #expect(try await small(.init(look: look(), distance: -0.4)).difference(from: still) > 0.05)
     #expect(try await small(.init(look: look())).difference(from: still) < 0.0005, "The same scene gives the same picture")
+  }
+
+  /// Models take turns on one stage, so the pages of a swipe can each draw their own.
+  @Test func aVehicleThatComesBackOnStageIsDrawnAtOnceAsBefore() async throws {
+    let car = Studio.Scene(look: look(plate: "KA 01 AB 1234"))
+    let scooter = Studio.Scene(look: VehicleLook(type: .scooter, paint: Paint.gray.rgb))
+    let before = try await small(car)
+    let between = try await small(scooter)
+    let after = try await Picture.of(car, width: 590, height: 450, times: 1)
+    #expect(between.difference(from: before) > 0.05, "The two can be told apart")
+    #expect(after.difference(from: before) < 0.0005)
   }
 
   /// For the eye: `RENDER_TO=folder swift test --filter gallery` keeps every angle and colour.

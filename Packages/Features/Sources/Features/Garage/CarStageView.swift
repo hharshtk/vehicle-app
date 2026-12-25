@@ -25,6 +25,8 @@ struct CarStageView: View {
   var facesLeading = false
   /// The vehicle rolls in when it first appears.
   var arrives = false
+  /// Draws even where a scroll view cannot see it, as on a page that waits beside the screen.
+  var staysDrawn = false
   /// For screens with buttons that turn the vehicle.
   var control: StageControl?
   var onTap: (() -> Void)?
@@ -45,7 +47,7 @@ struct CarStageView: View {
         ZStack {
           if hasModel {
             ModelStage(look, headlights: headlights, control: control)
-              .running(active && isVisible && scenePhase == .active)
+              .running(active && (isVisible || staysDrawn) && scenePhase == .active)
               .arriving(arrives)
               .touch(touch)
               .home(isTurned ? Orbit.hero.mirrored : .hero)
