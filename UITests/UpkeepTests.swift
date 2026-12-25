@@ -40,7 +40,7 @@ final class UpkeepTests: XCTestCase {
     XCTAssertFalse(text(before).exists)
     keepScreenshot("paid")
     app.buttons["Log"].firstMatch.tap()
-    XCTAssertTrue(text("Cleaning").waitForExistence(timeout: 5))
+    XCTAssertTrue(text("Car cleaning, Cleaning").waitForExistence(timeout: 5))
     keepScreenshot("in the log")
   }
 

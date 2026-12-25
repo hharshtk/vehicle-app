@@ -3,6 +3,7 @@ import Foundation
 import GarageFixtures
 import Observation
 import OSLog
+import SwiftUI
 import VehicleCore
 import VehicleData
 
@@ -36,6 +37,14 @@ final class TestGarage {
   var scenario: FixtureScenario { didSet { defaults.set(scenario.id, forKey: "scenario") } }
   var seed: UInt64 { didSet { defaults.set(String(seed), forKey: "seed") } }
 
+  /// Where the floating button was left: 0 or 1 across, and any share of the height.
+  var buttonPlace: UnitPoint {
+    didSet {
+      defaults.set(buttonPlace.x, forKey: "buttonX")
+      defaults.set(buttonPlace.y, forKey: "buttonY")
+    }
+  }
+
   @ObservationIgnored private let folder: URL
   @ObservationIgnored private let defaults: UserDefaults
   @ObservationIgnored private let log = Logger(subsystem: "garage", category: "test garage")
@@ -53,6 +62,7 @@ final class TestGarage {
     isOpen = choices.bool(forKey: "isOpen")
     scenario = choices.string(forKey: "scenario").flatMap(FixtureScenario.named) ?? .sample
     seed = choices.string(forKey: "seed").flatMap { UInt64($0) } ?? FixtureOptions.defaultSeed
+    buttonPlace = UnitPoint(x: choices.double(forKey: "buttonX"), y: choices.object(forKey: "buttonY") as? Double ?? 1)
   }
 
   /// The one for this launch.

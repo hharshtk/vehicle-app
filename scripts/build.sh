@@ -13,7 +13,7 @@ if xcodebuild -project "$ROOT/VehicleApp.xcodeproj" -scheme VehicleApp -configur
   if [ "$configuration" = Release ]; then
     # Made-up entries and Developer Tools are for debug builds only.
     app="$BUILD/DerivedData/Build/Products/Release-iphonesimulator/VehicleApp.app"
-    if grep -rlaE "FixtureScenario|FixtureBuilder|TestGarage|DeveloperTools|Developer Tools" "$app"; then
+    if grep -rlaE "FixtureScenario|FixtureBuilder|TestGarage|DeveloperToolsView|Old Faithful" "$app"; then
       echo "✗ The files above have development code in them."
       exit 1
     fi

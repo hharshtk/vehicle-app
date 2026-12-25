@@ -13,7 +13,8 @@ struct GarageSwitch<Content: View>: View {
   var body: some View {
     ZStack {
       if testGarage.isOpen {
-        content(testGarage.model).safeAreaInset(edge: .top, spacing: 0) { TestGarageStrip() }.id(testGarage.round)
+        // Over the app and not beside it, so every screen has the size and the place it has in the owner's garage.
+        content(testGarage.model).overlay { TestGarageButton() }.id(testGarage.round)
       } else {
         content(own)
       }
@@ -24,22 +25,52 @@ struct GarageSwitch<Content: View>: View {
   }
 }
 
-/// Always there, so nobody logs a real fill-up in the wrong garage. Also the way out where there are no settings yet.
-private struct TestGarageStrip: View {
+/// Shows that this is the test garage and leads out of it, also where there are no settings yet. It is see-through, and
+/// it can be dragged to either side when something is behind it. Sheets cover it.
+private struct TestGarageButton: View {
   @Environment(TestGarage.self) private var testGarage
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var showsTools = false
+  @GestureState private var drag = CGSize.zero
+
+  /// Room for the tab bar, which this lies over.
+  private let bottomMargin: CGFloat = 72
 
   var body: some View {
-    Button { showsTools = true } label: {
-      Label { Text(verbatim: "Test garage") } icon: { Image(systemName: "hammer.fill") }
-        .font(.footnote.weight(.semibold))
-        .foregroundStyle(Palette.canvas.color)
-        .frame(maxWidth: .infinity, minHeight: minimumTouchTarget)
-        .contentShape(.rect)
+    GeometryReader { proxy in
+      let width = proxy.size.width - minimumTouchTarget - 2 * Spacing.xs
+      let height = max(1, proxy.size.height - minimumTouchTarget - bottomMargin)
+      let place = testGarage.buttonPlace
+      let x = Spacing.xs + place.x * width
+      let y = place.y * height
+
+      Button { showsTools = true } label: {
+        Image(systemName: "hammer.fill")
+          .font(.footnote)
+          .foregroundStyle(Palette.textPrimary.color)
+          .frame(width: minimumTouchTarget, height: minimumTouchTarget)
+          .contentShape(.circle)
+      }
+      .buttonStyle(.plain)
+      .glassEffect(.regular, in: .circle)
+      .opacity(drag == .zero ? 0.55 : 1)
+      .accessibilityLabel(Text(verbatim: "Test garage"))
+      .accessibilityHint(Text(verbatim: "Opens Developer Tools"))
+      .highPriorityGesture(
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+          .updating($drag) { value, drag, _ in drag = value.translation }
+          .onEnded { value in
+            let end = CGPoint(x: x + value.translation.width, y: y + value.translation.height)
+            withAnimation(Motion.move.animation(reduceMotion: reduceMotion)) {
+              testGarage.buttonPlace = UnitPoint(x: end.x > Spacing.xs + width / 2 ? 1 : 0, y: min(max(end.y / height, 0), 1))
+            }
+          }
+      )
+      .offset(x: x + drag.width, y: y + drag.height)
     }
-    .buttonStyle(.plain)
-    .background(Palette.textPrimary.color, ignoresSafeAreaEdges: .horizontal)
-    .accessibilityHint(Text(verbatim: "Opens Developer Tools"))
+    // Left stays left, as the finger that drags it.
+    .environment(\.layoutDirection, .leftToRight)
+    .ignoresSafeArea(.keyboard)
     .sheet(isPresented: $showsTools) {
       NavigationStack { DeveloperToolsView().toolbar { CloseButton() } }.environment(testGarage).tint(Palette.textPrimary.color)
     }
@@ -84,6 +115,7 @@ struct DeveloperToolsView: View {
         } label: {
           Text(verbatim: "Scenario")
         }
+        .pickerStyle(.navigationLink)  // A menu of this many opens in the middle and hides the first ones.
         LabeledContent {
           TextField(value: $testGarage.seed, format: .number.grouping(.never)) { Text(verbatim: "Seed") }
             .keyboardType(.numberPad)
