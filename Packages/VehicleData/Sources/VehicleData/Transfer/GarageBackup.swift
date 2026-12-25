@@ -80,6 +80,14 @@ public struct GarageBackup: Sendable {
       (body.files ?? []).map { ($0.attachmentID, AttachmentFile(file: $0.file, thumbnail: $0.thumbnail)) }, uniquingKeysWith: { $1 })
   }
 
+  /// Reads a file the owner picked, wherever it is.
+  @concurrent
+  public static func read(_ url: URL) async throws -> GarageBackup {
+    let isScoped = url.startAccessingSecurityScopedResource()
+    defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+    return try GarageBackup(Data(contentsOf: url, options: .mappedIfSafe))
+  }
+
   private static let dates = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 
   fileprivate static func encoder() -> JSONEncoder {
@@ -92,6 +100,29 @@ public struct GarageBackup: Sendable {
       try container.encode(Date(timeIntervalSince1970: (milliseconds + 0.5) / 1000).formatted(dates))
     }
     return encoder
+  }
+}
+
+extension GarageContents {
+  /// Without links to records that were deleted, because those are not in the backup and a new phone would refuse the
+  /// whole file. Photos of deleted records stay out too.
+  fileprivate func withoutLooseEnds() -> GarageContents {
+    var contents = self
+    let plans = Set(histories.flatMap(\.servicePlans).map(\.id))
+    let expenses = Set(histories.flatMap(\.expenses).map(\.id))
+    for history in contents.histories.indices {
+      for item in contents.histories[history].serviceItems.indices {
+        guard let plan = contents.histories[history].serviceItems[item].planID, !plans.contains(plan) else { continue }
+        contents.histories[history].serviceItems[item].planID = nil
+      }
+    }
+    for record in contents.paymentRecords.indices {
+      guard let expense = contents.paymentRecords[record].expenseID, !expenses.contains(expense) else { continue }
+      contents.paymentRecords[record].expenseID = nil
+    }
+    let owners = expenses.union(vehicles.map(\.id)).union(histories.flatMap(\.energyEntries).map(\.id)).union(documents.map(\.id))
+    contents.attachments.removeAll { !owners.contains($0.ownerID) }
+    return contents
   }
 }
 
@@ -116,7 +147,7 @@ extension GarageStore {
   /// Writes a complete copy to `url`. Photos go one at a time, so they never have to fit in memory together.
   @concurrent
   public func writeBackup(to url: URL, at date: Date = Date()) async throws {
-    let contents = try await contents()
+    let contents = try await contents().withoutLooseEnds()
     let encoder = GarageBackup.encoder()
     try Data().write(to: url)
     let output = try FileHandle(forWritingTo: url)

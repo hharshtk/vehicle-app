@@ -40,6 +40,7 @@ struct SettingsView: View {
             }
           }
         }
+        BackupSection()
         DataSection()
         #if DEBUG && targetEnvironment(simulator)
           DebugSection()

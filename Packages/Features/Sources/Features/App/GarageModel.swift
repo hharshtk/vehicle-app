@@ -243,6 +243,52 @@ public final class GarageModel {
     return done
   }
 
+  // MARK: Backup
+
+  /// Writes a complete copy to a temporary file, for the owner to save where they like.
+  ///
+  /// - Returns: `nil` when it could not be written. Call `removeBackupFile` once it is saved somewhere else.
+  func makeBackup() async -> URL? {
+    guard let store else { return nil }
+    removeBackupFile()
+    let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Garage"
+    let url = Self.backupFolder.appending(path: "\(name) backup \(context.today).json")
+    do {
+      try FileManager.default.createDirectory(at: Self.backupFolder, withIntermediateDirectories: true)
+      try await store.writeBackup(to: url, at: context.now())
+      return url
+    } catch {
+      log.error("Could not write the backup: \(error)")
+      removeBackupFile()
+      return nil
+    }
+  }
+
+  func removeBackupFile() { try? FileManager.default.removeItem(at: Self.backupFolder) }
+
+  private static let backupFolder = URL.temporaryDirectory.appending(path: "backup")
+
+  /// Puts everything in the backup back. Entries that are not in it stay.
+  ///
+  /// - Parameter close: Closes the sheet once the records are stored, before the screen behind it changes.
+  /// - Returns: `false` when nothing was changed.
+  func restore(_ backup: GarageBackup, closing close: () -> Void) async -> Bool {
+    guard let store else { return false }
+    do {
+      try await store.restore(backup)
+    } catch {
+      log.error("Could not restore the backup: \(error)")
+      haptic = HapticEvent(.warning)
+      return false
+    }
+    close()
+    try? await Task.sleep(for: .seconds(Motion.move.duration))
+    await refresh()
+    haptic = HapticEvent(.success)
+    show(Notice(text: String(localized: "Backup restored")))
+    return true
+  }
+
   @discardableResult
   private func change(
     _ work: @Sendable (any GarageStore) async throws -> Void, then finish: () async -> Void = {}

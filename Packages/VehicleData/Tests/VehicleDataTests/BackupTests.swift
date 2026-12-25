@@ -172,6 +172,59 @@ struct BackupTests {
     #expect(entries.allSatisfy { $0.stationPlaceID == nil && $0.station == "Highway" })
   }
 
+  /// A deleted record is not in the backup, so nothing in it may still point there. A new phone would refuse the whole file.
+  @Test func aBackupMadeAfterDeletingStillRestores() async throws {
+    let old = try await filled()
+    let contents = try await old.contents()
+    let plan = try #require(contents.histories.flatMap(\.servicePlans).first)
+    let paidFor = try #require(contents.paymentRecords.first?.expenseID)
+    let expense = try #require(contents.histories.flatMap(\.expenses).first { $0.id == paidFor })
+    try await old.delete([plan, expense])
+
+    let new = try store()
+    try await new.restore(GarageBackup(await backup(of: old)))
+    let after = try await new.contents()
+    #expect(after.histories.flatMap(\.serviceItems).map(\.planID) == [nil])
+    #expect(after.histories.flatMap(\.serviceItems).map(\.customName) == ["Wipers"])
+    #expect(after.paymentRecords.map(\.expenseID) == [nil])
+    #expect(after.paymentRecords.map(\.status) == contents.paymentRecords.map(\.status))
+  }
+
+  @Test func photosOfADeletedVehicleStayOut() async throws {
+    let store = try await filled()
+    let vehicle = try #require(try await store.vehicles().first { $0.archivedAt == nil })
+    try await store.delete([vehicle])
+    let backup = try GarageBackup(await backup(of: store))
+    #expect(backup.vehicles.count == 1)
+    #expect(backup.records.count { $0 is VehicleCore.Attachment } == 0)
+    #expect(backup.files.isEmpty)
+  }
+
+  /// Every kind of owner. A photo that is left out is lost on the new phone.
+  @Test func photosOfEveryKindOfOwnerAreIn() async throws {
+    let store = try store()
+    let vehicle = car()
+    let entry = fill(vehicle)
+    let expense = Expense(vehicleID: vehicle.id, moment: moment(4), category: .service, title: "", amount: Money(100, "INR"))
+    let document = VehicleDocument(vehicleID: vehicle.id, type: .insurance)
+    try await store.save([vehicle, entry, expense, document])
+    let owners: [AttachmentOwner: UUID] = [.vehicle: vehicle.id, .energyEntry: entry.id, .expense: expense.id, .document: document.id]
+    for type in AttachmentOwner.allCases {
+      let owner = try #require(owners[type])
+      try await store.save(Attachment(ownerType: type, ownerID: owner, fileName: "a.jpg", contentType: "image/jpeg", byteCount: 2_000), file: photo)
+    }
+    let backup = try GarageBackup(await backup(of: store))
+    #expect(backup.files.count == AttachmentOwner.allCases.count)
+  }
+
+  @Test func theSummaryCountsWhatIsInside() async throws {
+    let backup = try GarageBackup(await backup(of: filled()))
+    #expect(backup.vehicles.count == 2)
+    #expect(backup.entryCount == 7)
+    #expect(backup.documentCount == 1)
+    #expect(backup.files.count == 1)
+  }
+
   @Test(arguments: ["", "hello", "{}", "[]", #"{"format":"other","version":1}"#])
   func anotherFileIsRefused(_ text: String) {
     #expect(throws: GarageBackup.ReadError.notABackup) { try GarageBackup(Data(text.utf8)) }

@@ -17,6 +17,7 @@ struct VehicleSetupView: View {
   @State private var goesForward = true
   /// The panel has left and the vehicle is on its way to its place in the garage.
   @State private var isLeaving = false
+  @State private var isChoosingBackup = false
   let isFirst: Bool
 
   var body: some View {
@@ -59,6 +60,7 @@ struct VehicleSetupView: View {
       .navigationBarTitleDisplayMode(.inline)
     }
     .interactiveDismissDisabled(step != .type)
+    .restoresBackup(isChoosing: $isChoosingBackup)
   }
 
   private func stageHeight(_ proxy: GeometryProxy) -> CGFloat {
@@ -80,6 +82,12 @@ struct VehicleSetupView: View {
       ToolbarItem(placement: .topBarLeading) { Button("Back", systemImage: "chevron.backward") { move(to: step.rawValue - 1) } }
     } else if !isFirst, !isLeaving {
       CloseButton()
+    }
+    // On a new phone the vehicles come with the backup, so nobody has to describe one first.
+    if isFirst, step == .type, !isLeaving {
+      ToolbarItem(placement: .topBarTrailing) {
+        Button("Restore") { isChoosingBackup = true }.accessibilityLabel("Restore a backup")
+      }
     }
     // Stays until the end, only unseen. Without any item the bar would go, and the vehicle would jump up.
     ToolbarItem(placement: .principal) { progress.opacity(isLeaving ? 0 : 1).accessibilityHidden(isLeaving) }

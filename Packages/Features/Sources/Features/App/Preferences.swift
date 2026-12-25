@@ -14,6 +14,7 @@ public final class Preferences {
     remindersOn = defaults.bool(forKey: Key.remindersOn)
     hidReminderOffer = defaults.bool(forKey: Key.hidReminderOffer)
     reminders = defaults.data(forKey: Key.reminders).flatMap { try? JSONDecoder().decode(ReminderSettings.self, from: $0) } ?? ReminderSettings()
+    lastBackup = defaults.object(forKey: Key.lastBackup) as? Date
     vehicleOnStage = defaults.string(forKey: Key.vehicleOnStage).flatMap { UUID(uuidString: $0) }
   }
 
@@ -28,6 +29,9 @@ public final class Preferences {
     didSet { defaults.set(try? JSONEncoder().encode(reminders), forKey: Key.reminders) }
   }
 
+  /// When the owner last saved a backup.
+  var lastBackup: Date? { didSet { defaults.set(lastBackup, forKey: Key.lastBackup) } }
+
   var vehicleOnStage: UUID? {
     didSet { defaults.set(vehicleOnStage?.uuidString, forKey: Key.vehicleOnStage) }
   }
@@ -36,6 +40,7 @@ public final class Preferences {
     for key in Key.all { defaults.removeObject(forKey: key) }
     (haptics, lockDocuments, remindersOn, hidReminderOffer) = (true, false, false, false)
     reminders = ReminderSettings()
+    lastBackup = nil
     vehicleOnStage = nil
   }
 
@@ -45,7 +50,8 @@ public final class Preferences {
     static let remindersOn = "remindersOn"
     static let hidReminderOffer = "hidReminderOffer"
     static let reminders = "reminders"
+    static let lastBackup = "lastBackup"
     static let vehicleOnStage = "vehicleOnStage"
-    static let all = [haptics, lockDocuments, remindersOn, hidReminderOffer, reminders, vehicleOnStage]
+    static let all = [haptics, lockDocuments, remindersOn, hidReminderOffer, reminders, lastBackup, vehicleOnStage]
   }
 }
