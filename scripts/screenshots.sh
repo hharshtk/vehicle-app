@@ -3,7 +3,9 @@
 # Usage: scripts/screenshots.sh <output folder> [name ...]      With no names, every screen below.
 # explore is the garage with the vehicle in front.
 # stats@0.5 starts the page halfway down, and @1 at its end. open-document, open-plan and open-payment show details.
-# APPEARANCE is light, dark or both (default). SIZE is a text size such as accessibility-extra-extra-extra-large.
+# stations is the map of pumps, and picker the same from a fill-up. ARGS adds launch arguments, such as
+# ARGS="-select Hill" (a chosen pump), "-pumps none|offline|slow|long" or "-location refused|approximate|unavailable".
+# APPEARANCE is light, dark or both (default). TAG goes into the file names. SIZE is a text size such as accessibility-extra-extra-extra-large.
 # SIMULATOR picks a device, and DISPLAY_ID one of two displays, such as on iPhone Duo (1 is the outer one).
 # A simulator this script starts is shut down again, unless KEEP=1.
 set -euo pipefail
@@ -23,11 +25,12 @@ arguments() {
     garage-*) echo "-garage sample -vehicle ${screen#garage-}" ;;
     log | stats | due) echo "-garage sample -tab $screen" ;;
     open-*) echo "-garage sample -tab due -open ${screen#open-}" ;;
+    picker) echo "-garage sample -sheet fuel -choosing YES" ;;
     *) echo "-garage sample -sheet $screen" ;;
   esac
   [ "$screen" = "$1" ] || echo "-scroll ${1#*@}"
 }
-[ $# -gt 0 ] || set -- first-run garage log stats due fuel service expense payment odometer settings vehicle newVehicle detail edit
+[ $# -gt 0 ] || set -- first-run garage log stats due fuel stations picker service expense payment odometer settings vehicle newVehicle detail edit
 
 device="$(xcrun simctl list devices available | grep -F "    $SIMULATOR (" | head -1 | grep -Eo '[0-9A-F-]{36}')"
 if ! xcrun simctl list devices booted | grep -q "$device"; then
@@ -44,7 +47,7 @@ xcrun simctl launch --terminate-running-process "$device" "$bundle" -garage samp
 sleep 4
 
 shoot() {
-  local file="$out/$1-$2${SIZE:+-largest}.png" message
+  local file="$out/$1${TAG:+-$TAG}-$2${SIZE:+-largest}.png" message
   message="$(xcrun simctl io "$device" screenshot ${DISPLAY_ID:+--display=$DISPLAY_ID} "$file" 2>&1)" || {
     echo "✗ $SIMULATOR, $1: $message"
     exit 1
@@ -56,7 +59,7 @@ now=light
 xcrun simctl ui "$device" appearance "$now"
 for name in "$@"; do
   # shellcheck disable=SC2046
-  xcrun simctl launch --terminate-running-process "$device" "$bundle" $(arguments "$name") > /dev/null
+  xcrun simctl launch --terminate-running-process "$device" "$bundle" $(arguments "$name") ${ARGS:-} > /dev/null
   sleep "${WAIT:-2.5}"
   shoot "$name" "$now"
   if [ "${APPEARANCE:-both}" = both ]; then

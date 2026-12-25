@@ -6,16 +6,21 @@ import VehicleCore
 struct AddSheet: View {
   @Environment(GarageModel.self) private var model
   @State var kind: AddKind
+  /// Chosen on the map before this sheet opened.
+  private let pick: StationPick?
   /// Which vehicle the entry is for. Starts with the one on stage.
   @State private var vehicleID: UUID?
 
-  init(kind: AddKind) { _kind = State(initialValue: kind) }
+  init(kind: AddKind, at pick: StationPick? = nil) {
+    _kind = State(initialValue: kind)
+    self.pick = pick
+  }
 
   var body: some View {
     NavigationStack {
       Group {
         if let vehicle = model.vehicle(vehicleID) ?? model.current {
-          EntryForm(kind: kind, vehicle: vehicle, item: nil)
+          EntryForm(kind: kind, vehicle: vehicle, item: nil, pick: pick)
             .id("\(kind.rawValue)-\(vehicle.id)")
             .safeAreaBar(edge: .top) { KindPicker(selection: $kind, isElectric: vehicle.vehicle.primaryEnergy == .electric) }
             .toolbar { if model.vehicles.count > 1 { vehicleMenu(vehicle) } }
@@ -142,10 +147,11 @@ private struct EntryForm: View {
   let kind: AddKind
   let vehicle: VehicleSnapshot
   let item: LogItem?
+  var pick: StationPick?
 
   var body: some View {
     switch kind {
-    case .fuel: FuelEntry(vehicle: vehicle, item: item)
+    case .fuel: FuelEntry(vehicle: vehicle, item: item, pick: pick)
     case .odometer: OdometerEntry(vehicle: vehicle, item: item)
     case .service, .expense: ExpenseEntry(vehicle: vehicle, kind: kind, item: item)
     case .payment: PaymentEntry(vehicle: vehicle)
@@ -207,6 +213,7 @@ private struct FuelEntry: View {
   @Environment(Router.self) private var router: Router?
   let vehicle: VehicleSnapshot
   let item: LogItem?
+  let pick: StationPick?
 
   var body: some View {
     ZStack {
@@ -221,7 +228,7 @@ private struct FuelEntry: View {
         } content: {
           FuelForm(draft: draft, focus: $focus)
         } extraButton: {
-          if let next { Button("Next") { focus = next }.buttonStyle(.next) }
+          if let next { Button("Next") { focus = next }.buttonStyle(.secondary) }
         }
         .onAppear { if item == nil { focus = .odometer } }
       }
@@ -242,10 +249,12 @@ private struct FuelEntry: View {
   }
 
   private func makeDraft() -> FillDraft {
-    guard case .energy(let entry)? = item else { return FillDraft(vehicle, context: model.context, format: model.format) }
+    guard case .energy(let entry)? = item else { 
+      return FillDraft(vehicle, at: pick, visits: model.garage.visits, context: model.context, format: model.format)
+    }
     return FillDraft(
-      vehicle, editing: entry, photo: PhotoInput(model.attachments(of: entry.id).first), context: model.context,
-      format: model.format)
+      vehicle, editing: entry, photo: PhotoInput(model.attachments(of: entry.id).first), visits: model.garage.visits,
+      context: model.context, format: model.format)
   }
 
   private func saveTitle(_ draft: FillDraft) -> LocalizedStringKey {
@@ -313,22 +322,4 @@ private struct OdometerEntry: View {
     }
     return [reading] + (input.replacement(for: vehicle.id).map { [$0] } ?? [])
   }
-}
-
-/// A round secondary button next to the main one.
-private struct NextButtonStyle: ButtonStyle {
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .font(.headline)
-      .foregroundStyle(Palette.text.color)
-      .padding(.horizontal, Spacing.l)
-      .frame(minHeight: minimumTouchTarget + Spacing.xs)
-      .background(Palette.raised.color, in: .capsule)
-      .opacity(configuration.isPressed ? 0.7 : 1)
-      .contentShape(.capsule)
-  }
-}
-
-extension ButtonStyle where Self == NextButtonStyle {
-  fileprivate static var next: NextButtonStyle { NextButtonStyle() }
 }

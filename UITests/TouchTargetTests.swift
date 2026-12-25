@@ -13,7 +13,7 @@ final class TouchTargetTests: XCTestCase {
     sleep(1)
     var found: [String] = []
     func look(at element: any XCUIElementSnapshot) {
-      guard ![.navigationBar, .tabBar, .toolbar, .keyboard, .datePicker, .searchField, .segmentedControl].contains(element.elementType) else { return }
+      guard ![.navigationBar, .tabBar, .toolbar, .keyboard, .datePicker, .searchField, .segmentedControl, .map].contains(element.elementType) else { return }
       if element.elementType == .button, element.identifier != "SheetGrabber", min(element.frame.width, element.frame.height) < 43.5 {
         found.append("\(screen.joined(separator: " ")): \(element.label) \(Int(element.frame.width))×\(Int(element.frame.height))")
       }
@@ -26,7 +26,8 @@ final class TouchTargetTests: XCTestCase {
   func testEveryButtonIsLargeEnough() throws {
     let screens = [
       [], ["-tab", "log"], ["-tab", "stats"], ["-tab", "due"], ["-tab", "due", "-open", "document"], ["-tab", "due", "-open", "plan"],
-      ["-tab", "due", "-open", "payment"], ["-sheet", "vehicle"], ["-sheet", "plate"], ["-sheet", "fuel"], ["-sheet", "service"], ["-sheet", "payment"],
+      ["-tab", "due", "-open", "payment"], ["-sheet", "vehicle"], ["-sheet", "plate"], ["-sheet", "fuel"], ["-sheet", "stations", "-select", "Hill"], ["-sheet", "stations", "-location", "refused"],
+      ["-sheet", "fuel", "-choosing", "YES"], ["-sheet", "service"], ["-sheet", "payment"],
       ["-sheet", "newDocument"], ["-sheet", "newPlan"], ["-sheet", "settings"],
     ]
     let found = screens.flatMap(tooSmall)

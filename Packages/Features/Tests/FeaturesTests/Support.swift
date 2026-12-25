@@ -51,10 +51,10 @@ enum Example {
 
   /// The app's own model, opened and ready.
   @MainActor static func model(
-    _ records: [any VehicleRecord], notifications: any ReminderQueue = SilentQueue()
+    _ records: [any VehicleRecord], notifications: any ReminderQueue = SilentQueue(), stations: StationServices = .sample()
   ) async throws -> GarageModel {
     let store = try await store(records)
-    let model = GarageModel(context: context(), preferences: preferences(), notifications: notifications) { store }
+    let model = GarageModel(context: context(), preferences: preferences(), notifications: notifications, stations: stations) { store }
     await model.start()
     return model
   }

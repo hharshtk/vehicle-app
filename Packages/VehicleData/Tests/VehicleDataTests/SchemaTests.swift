@@ -88,6 +88,12 @@ struct SchemaTests {
     #expect(try await columns().filter { reserved.contains($0.name) }.isEmpty)
   }
 
+  /// Phones on an older version still sync, so what came after version 1 may be missing.
+  @Test func newerColumnsAreOptional() async throws {
+    let link = try #require(try await columns().first { $0.table == "energyEntries" && $0.name == "stationPlaceID" })
+    #expect(!link.isRequired)
+  }
+
   @Test func migratingTwiceIsSafe() throws {
     let store = try SQLiteGarageStore.inMemory()
     #expect(throws: Never.self) { try Migrations.run(on: store.database) }

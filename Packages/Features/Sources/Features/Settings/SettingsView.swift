@@ -31,7 +31,7 @@ struct SettingsView: View {
         } header: {
           Text("Privacy")
         } footer: {
-          Text("Face ID or your passcode opens document numbers and photos. Everything you add stays on this iPhone: no account, no ads, no tracking.").foregroundStyle(Palette.textSecondary.color)
+          Text("Face ID or your passcode opens document numbers and photos. Everything you add stays on this iPhone: no account, no ads, no tracking. The map of pumps asks Apple Maps about the area you look at.").foregroundStyle(Palette.textSecondary.color)
         }
         if !model.garage.archived.isEmpty {
           Section("Archived") {

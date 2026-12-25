@@ -55,7 +55,8 @@ private struct SheetContent: View {
 
   var body: some View {
     switch sheet {
-    case .add(let kind): AddSheet(kind: kind)
+    case .add(let kind, let pick): AddSheet(kind: kind, at: pick)
+    case .stations: NearbyStationsSheet()
     case .edit(let item): EditSheet(item: item)
     case .upkeep(let form): UpkeepFormView(form: form)
     case .detail(let item):

@@ -4,23 +4,50 @@ import VehicleCore
 @testable import VehicleData
 
 /// The owner's iPhone holds a database written by an earlier version of the app. Each new version must open it and
-/// keep every record, so `garage-v1.sqlite` is never written again.
+/// keep every record, so `garage-v1.sqlite` and `garage-v2.sqlite` are never written again.
 ///
 /// When a new migration goes onto a phone, add records that use it and write the next file:
-/// `WRITE_GARAGE=<path>/garage-v2.sqlite swift test --filter UpdateTests`
+/// `WRITE_GARAGE=<path>/garage-v3.sqlite swift test --filter UpdateTests`
+/// Then merge its write-ahead log, so the one file is complete: `sqlite3 garage-v3.sqlite "pragma wal_checkpoint(TRUNCATE)"`.
 @Suite("Updating the app")
 struct UpdateTests {
   @Test func aDatabaseFromTheFirstVersionKeepsEverything() async throws {
-    let written = try #require(Bundle.module.url(forResource: "garage-v1", withExtension: "sqlite", subdirectory: "Fixtures"))
+    try await opens("garage-v1", with: Self.records)
+  }
+
+  /// Version 2 links a fill-up to its pump in Apple Maps.
+  @Test func aDatabaseFromTheSecondVersionKeepsEverything() async throws {
+    try await opens("garage-v2", with: Self.records + [Self.linkedFill])
+  }
+
+  @Test func anOldFillGetsALinkWithoutLosingAnything() async throws {
+    let (store, folder) = try copy(of: "garage-v1")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let old = try #require(try await store.history(of: Self.id(1))?.energyEntries.first)
+    #expect(old.stationPlaceID == nil)
+    var linked = old
+    linked.stationPlaceID = "I63802885C8189B2B"
+    try await store.save([linked])
+    let new = try #require(try await store.history(of: Self.id(1))?.energyEntries.first)
+    linked.stamp.updatedAt = new.stamp.updatedAt
+    #expect(new == linked)
+  }
+
+  private func copy(of name: String) throws -> (store: SQLiteGarageStore, folder: URL) {
+    let written = try #require(Bundle.module.url(forResource: name, withExtension: "sqlite", subdirectory: "Fixtures"))
     let folder = FileManager.default.temporaryDirectory.appending(path: "\(UUID())")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: folder) }
     let copy = folder.appending(path: "garage.sqlite")
     try FileManager.default.copyItem(at: written, to: copy)
-    let store = try SQLiteGarageStore.open(at: copy)
+    return (try SQLiteGarageStore.open(at: copy), folder)
+  }
+
+  private func opens(_ name: String, with records: [any VehicleRecord]) async throws {
+    let (store, folder) = try copy(of: name)
+    defer { try? FileManager.default.removeItem(at: folder) }
 
     let expected = try SQLiteGarageStore.inMemory(now: { start })
-    try await expected.save(Self.records)
+    try await expected.save(records)
     let (old, new) = (try await store.contents(), try await expected.contents())
     #expect(old.histories.count == 2)
     #expect(old.histories == new.histories)
@@ -38,7 +65,7 @@ struct UpdateTests {
     next.moment = moment(20)
     try await store.save([next])
     let entries = try await store.history(of: Self.id(1))?.energyEntries
-    #expect(entries?.count == 2)
+    #expect(entries?.count == records.count { $0 is EnergyEntry } + 1)
   }
 
   @Test(.enabled(if: ProcessInfo.processInfo.environment["WRITE_GARAGE"] != nil))
@@ -46,7 +73,7 @@ struct UpdateTests {
     let path = try #require(ProcessInfo.processInfo.environment["WRITE_GARAGE"])
     try #require(!FileManager.default.fileExists(atPath: path))
     let store = try SQLiteGarageStore.open(at: URL(filePath: path), now: { start })
-    try await store.save(Self.records, files: [Self.id(12): Self.photo])
+    try await store.save(Self.records + [Self.linkedFill], files: [Self.id(12): Self.photo])
   }
 
   // MARK: What is in the file: every kind of record, with no field left empty
@@ -59,6 +86,16 @@ struct UpdateTests {
     id: id(3), vehicleID: id(1), moment: moment(9.437), odometer: Distance(d("6801.4"), .miles), source: .cng,
     quantity: Quantity(d("8.123456789"), .kilograms), unitPrice: d("79.505"), total: Money(d("645.85"), "INR"),
     calculatedField: .unitPrice, isFull: false, missedPrevious: true, station: "Highway", note: "Windy")
+
+  /// Not in `records`, because the file of version 1 cannot have it.
+  private static let linkedFill: EnergyEntry = {
+    var fill = Self.fill
+    fill.id = id(14)
+    fill.moment = moment(10.25)
+    fill.odometer = Distance(6_850, .miles)
+    fill.stationPlaceID = "I63802885C8189B2B"
+    return fill
+  }()
 
   private static let records: [any VehicleRecord] = [
     Vehicle(

@@ -30,6 +30,7 @@ extension Router {
     }
     switch arguments.string(forKey: "sheet") {
     case "fuel": sheet = .add(.fuel)
+    case "stations": sheet = .stations
     case "service": sheet = .add(.service)
     case "expense": sheet = .add(.expense)
     case "payment": sheet = .add(.payment)

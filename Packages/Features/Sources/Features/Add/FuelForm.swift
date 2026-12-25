@@ -3,7 +3,7 @@ import SwiftUI
 import VehicleCore
 
 struct FuelForm: View {
-  enum Field: Hashable { case odometer, quantity, price, total, station, note }
+  enum Field: Hashable { case odometer, quantity, price, total, note }
 
   @Environment(GarageModel.self) private var model
   @Bindable var draft: FillDraft
@@ -32,6 +32,7 @@ struct FuelForm: View {
         }
         .padding(.vertical, -Spacing.xxs)
       }
+      Card { StationField(draft: draft) }
       Card {
         Toggle(isOn: $draft.isFull) {
           VStack(alignment: .leading, spacing: 2) {
@@ -65,10 +66,6 @@ struct FuelForm: View {
       Card {
         VStack(alignment: .leading, spacing: Spacing.s) {
           MomentRow(date: $draft.date, latest: model.context.now())
-          Hairline()
-          LabeledField(draft.isElectric ? "Charging station" : "Station") {
-            TextField("Station", text: $draft.station, prompt: Text("Optional")).focused($focus, equals: .station)
-          }
           Hairline()
           PhotoRow(input: draft.photo)
           Hairline()

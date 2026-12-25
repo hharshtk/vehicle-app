@@ -16,6 +16,10 @@ struct GarageView: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbarTitleMenu { VehicleMenu() }
       .toolbar {
+        if let vehicle = model.current?.vehicle {
+          let kind = StationKind(vehicle.primaryEnergy)
+          ToolbarItem(placement: .topBarTrailing) { Button(kind.nearby, systemImage: kind.barSymbol) { router.sheet = .stations } }
+        }
         ToolbarItem(placement: .topBarTrailing) {
           Button("Settings", systemImage: "gearshape") { router.sheet = .settings }
         }

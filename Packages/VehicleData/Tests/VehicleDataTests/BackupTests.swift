@@ -16,7 +16,8 @@ struct BackupTests {
     var archived = car(currency: "KWD")
     archived.archivedAt = start.addingTimeInterval(0.123)
     let first = fill(vehicle, day: 1, odometer: 6_500)
-    let second = fill(vehicle, day: 9.437, odometer: d("6801.4"), liters: d("28.123456789"))
+    var second = fill(vehicle, day: 9.437, odometer: d("6801.4"), liters: d("28.123456789"))
+    second.stationPlaceID = "I63802885C8189B2B"
     let category = CustomCategory(name: "Loan \"home\", 5%\nnew line", symbol: "banknote")
     let service = Expense(
       vehicleID: vehicle.id, moment: moment(4), category: .service, title: "Service", amount: Money(d("4000.50"), "INR"), odometer: .km(10_700))
@@ -150,6 +151,25 @@ struct BackupTests {
     let readings = try #require(json["odometerReadings"] as? [[String: Any]])
     let kinds = readings.map { reading in (reading["kind"] as? [String: Any] ?? [:]).keys.sorted() }
     #expect(Set(kinds) == [["reading"], ["newStart", "oldFinal"]])
+  }
+
+  @Test func theLinkToThePumpIsInTheBackup() async throws {
+    let backup = try GarageBackup(await backup(of: filled()))
+    #expect(backup.records.compactMap { ($0 as? EnergyEntry)?.stationPlaceID } == ["I63802885C8189B2B"])
+  }
+
+  /// People keep these files for years, so one from before the link must still open.
+  @Test func aBackupFromBeforeTheLinkStillOpens() async throws {
+    let old = try await filled()
+    let text = String(decoding: try await backup(of: old), as: UTF8.self)
+    let before = text.replacing(/,"stationPlaceID":"[^"]*"/, with: "")
+    #expect(before != text)
+
+    let new = try store()
+    try await new.restore(GarageBackup(Data(before.utf8)))
+    let entries = try await new.contents().histories.flatMap(\.energyEntries)
+    #expect(entries.count == 2)
+    #expect(entries.allSatisfy { $0.stationPlaceID == nil && $0.station == "Highway" })
   }
 
   @Test(arguments: ["", "hello", "{}", "[]", #"{"format":"other","version":1}"#])

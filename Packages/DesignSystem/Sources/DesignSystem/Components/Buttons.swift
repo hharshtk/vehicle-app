@@ -28,6 +28,26 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
   public static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
 }
 
+/// A quieter button next to the main one.
+public struct SecondaryButtonStyle: ButtonStyle {
+  public init() {}
+
+  public func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(.headline)
+      .foregroundStyle(Palette.textPrimary.color)
+      .padding(.horizontal, Spacing.l)
+      .frame(minHeight: minimumTouchTarget + Spacing.xs)
+      .background(Palette.raised.color, in: .capsule)
+      .opacity(configuration.isPressed ? 0.7 : 1)
+      .contentShape(.capsule)
+  }
+}
+
+extension ButtonStyle where Self == SecondaryButtonStyle {
+  public static var secondary: SecondaryButtonStyle { SecondaryButtonStyle() }
+}
+
 /// A choice in a row of choices. The chosen one gets an outline and heavier text, so it is never mistaken for the main button.
 public struct ChipStyle: ButtonStyle {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion

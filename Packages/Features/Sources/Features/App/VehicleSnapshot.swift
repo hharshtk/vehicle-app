@@ -19,6 +19,19 @@ struct VehicleSnapshot: Identifiable, Sendable {
 
   var id: UUID { vehicle.id }
   var vehicle: Vehicle { analysis.history.vehicle }
+
+  /// What the next entry is most likely about: the fuel of the newest one, at the kind of place that is asked for.
+  func usualSource(for kind: StationKind? = nil) -> EnergySource {
+    func fits(_ source: EnergySource) -> Bool { kind.map { StationKind(source) == $0 } ?? true }
+    let newest = analysis.history.energyEntries.filter { !$0.isDeleted && fits($0.source) }.max { $0.moment.date < $1.moment.date }
+    return newest?.source ?? vehicle.energySources.first(where: fits) ?? vehicle.primaryEnergy
+  }
+
+  /// Which prices at a pump or charger compare for this vehicle.
+  func fuel(for kind: StationKind) -> StationVisits.Fuel {
+    let source = usualSource(for: kind)
+    return StationVisits.Fuel(source: source, unit: vehicle.quantityUnit(for: source), currency: vehicle.currency)
+  }
 }
 
 /// Everything the app shows, calculated from what is stored.
@@ -26,6 +39,8 @@ struct GarageSnapshot: Sendable {
   var vehicles: [VehicleSnapshot] = []
   var archived: [VehicleSnapshot] = []
   var due: [DueItem] = []
+  /// What was paid at each pump, whichever vehicle was there.
+  var visits = StationVisits()
 
   @concurrent
   static func make(_ contents: GarageContents, today: CalendarDate, timeZone: TimeZone) async -> GarageSnapshot {
@@ -50,6 +65,6 @@ struct GarageSnapshot: Sendable {
     }
     return GarageSnapshot(
       vehicles: active.map(snapshot), archived: analyses.filter { $0.history.vehicle.archivedAt != nil }.map(snapshot),
-      due: due)
+      due: due, visits: StationVisits(contents.histories))
   }
 }

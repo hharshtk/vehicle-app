@@ -15,31 +15,46 @@ final class FillDraft {
   var isFull: Bool
   var missedPrevious: Bool
   var date: Date { didSet { odometer.moment = moment } }
-  var station: String
+  /// The pump or charger, with its link to the map if it has one.
+  private(set) var place: Station
+  /// Other IDs of a place that was just picked from the map.
+  private var alternateIDs: Set<String> = []
+  private var choseStation: Bool
   var note: String
   private(set) var source: EnergySource
   private(set) var currency: Currency
 
   private let original: EnergyEntry?
+  private let visits: StationVisits
   private let context: AppContext
   private let format: Format
   private var calculator: FillCalculator
 
-  init(_ vehicle: VehicleSnapshot, editing entry: EnergyEntry? = nil, photo: PhotoInput = PhotoInput(), context: AppContext, format: Format) {
+  /// - Parameters:
+  ///   - pick: A pump that was chosen before the form opened.
+  ///   - visits: Every earlier fill-up at a place from the map.
+  init(
+    _ vehicle: VehicleSnapshot, editing entry: EnergyEntry? = nil, at pick: StationPick? = nil, photo: PhotoInput = PhotoInput(),
+    visits: StationVisits = StationVisits(), context: AppContext, format: Format
+  ) {
     self.vehicle = vehicle
     original = entry
     self.context = context
     self.format = format
     self.photo = photo
+    self.visits = visits
 
-    let newest = vehicle.analysis.history.energyEntries.filter { !$0.isDeleted }.max { $0.moment.date < $1.moment.date }
-    let source = entry?.source ?? newest?.source ?? vehicle.vehicle.primaryEnergy
+    // The menu can change the vehicle after the pump was chosen, and a car without a plug has no use for a charger.
+    let pick = pick.flatMap { pick in vehicle.vehicle.energySources.contains { StationKind($0) == pick.kind } ? pick : nil }
+    let source = entry?.source ?? vehicle.usualSource(for: pick?.kind)
     self.source = source
     currency = entry?.total.currency ?? vehicle.vehicle.currency
     isFull = entry?.isFull ?? true
     missedPrevious = entry?.missedPrevious ?? false
     date = entry?.moment.date ?? context.now()
-    station = entry?.station ?? vehicle.analysis.lastEntry(of: source)?.station ?? ""
+    place = entry?.place ?? pick?.station ?? vehicle.analysis.lastEntry(of: source)?.place ?? Station(name: "")
+    alternateIDs = pick?.alternateIDs ?? []
+    choseStation = entry != nil || pick != nil
     note = entry?.note ?? ""
     calculator = FillCalculator(currency: entry?.total.currency ?? vehicle.vehicle.currency)
     odometer = OdometerInput(
@@ -96,6 +111,8 @@ final class FillDraft {
   func choose(_ source: EnergySource) {
     guard source != self.source else { return }
     self.source = source
+    // The last petrol pump is no guess for a charge.
+    if !choseStation { place = vehicle.analysis.lastEntry(of: source)?.place ?? Station(name: "") }
     restart()
   }
 
@@ -120,6 +137,35 @@ final class FillDraft {
       calculator = FillCalculator(currency: currency, lastPrice: last.unitPrice)
     }
     showValues()
+  }
+
+  // MARK: Station
+
+  /// The name. Typing another one removes the link to the map.
+  var station: String {
+    get { place.name }
+    set {
+      place = place.renamed(newValue)
+      if place.placeID == nil { alternateIDs = [] }
+      choseStation = true
+    }
+  }
+
+  /// Takes the pump over and leaves every number as it is.
+  func choose(_ pick: StationPick) {
+    place = pick.station
+    alternateIDs = pick.alternateIDs
+    choseStation = true
+  }
+
+  var stationKind: StationKind { StationKind(source) }
+  var fuel: StationVisits.Fuel { StationVisits.Fuel(source: source, unit: unit, currency: currency) }
+  var entryID: UUID? { original?.id }
+
+  /// "₹104.50/L on 12 Dec", to compare with. It never changes the price in the form.
+  var lastPaidHere: String? {
+    guard let placeID = place.placeID else { return nil }
+    return visits.lastFill(at: alternateIDs.union([placeID]), of: fuel, before: date, excluding: entryID).map { format.paid($0, today: context.today) }
   }
 
   // MARK: Result
@@ -178,7 +224,7 @@ final class FillDraft {
     entry.calculatedField = calculator.calculated
     entry.isFull = isFull
     entry.missedPrevious = missedPrevious
-    entry.station = station.trimmingCharacters(in: .whitespacesAndNewlines)
+    entry.place = place
     entry.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
     return [entry] + (odometer.replacement(for: vehicle.id).map { [$0] } ?? [])
   }

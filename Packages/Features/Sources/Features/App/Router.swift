@@ -13,7 +13,8 @@ enum AddKind: String, CaseIterable, Identifiable {
 @MainActor @Observable
 final class Router {
   enum Sheet: Identifiable {
-    case add(AddKind)
+    case add(AddKind, at: StationPick? = nil)
+    case stations
     case edit(LogItem)
     case upkeep(UpkeepForm)
     case detail(LogItem)
@@ -25,6 +26,7 @@ final class Router {
     var id: String {
       switch self {
       case .add: "add"
+      case .stations: "stations"
       case .edit(let item): "edit-\(item.id)"
       case .upkeep(let form): form.id
       case .detail(let item): "detail-\(item.id)"

@@ -39,6 +39,8 @@ public final class GarageModel {
   let format: Format
   let reminders: ReminderCenter
   let lights = StageLights()
+  /// The map and the location. Used only while a screen with the map is open.
+  let stations: StationServices
 
   @ObservationIgnored private let openStore: @Sendable () async throws -> any GarageStore
   @ObservationIgnored private var store: (any GarageStore)?
@@ -50,12 +52,14 @@ public final class GarageModel {
 
   init(
     context: AppContext = AppContext(), preferences: Preferences = Preferences(), notifications: any ReminderQueue = SystemReminderQueue(),
+    stations: StationServices = .apple,
     openStore: @escaping @Sendable () async throws -> any GarageStore
   ) {
     reminders = ReminderCenter(queue: notifications)
     self.context = context
     self.preferences = preferences
     self.openStore = openStore
+    self.stations = stations
     format = Format(locale: context.locale)
   }
 

@@ -64,14 +64,17 @@ public struct EnergyEntry: VehicleRecord {
   /// Full tank. For electric vehicles: charged to the owner's usual level.
   public var isFull: Bool
   public var missedPrevious: Bool
+  /// The name of the pump or charger.
   public var station: String
+  /// The place in Apple Maps, if the station was picked from the map. Files from before version 2 do not have it.
+  public var stationPlaceID: String?
   public var note: String
   public var stamp: Stamp
 
   public init(
     id: UUID = UUID(), vehicleID: UUID, moment: Moment, odometer: Distance, source: EnergySource, quantity: Quantity,
     unitPrice: Decimal, total: Money, calculatedField: FillCalculator.Field? = nil, isFull: Bool = true,
-    missedPrevious: Bool = false, station: String = "", note: String = "", stamp: Stamp = .unsaved
+    missedPrevious: Bool = false, station: String = "", stationPlaceID: String? = nil, note: String = "", stamp: Stamp = .unsaved
   ) {
     self.id = id
     self.vehicleID = vehicleID
@@ -85,6 +88,7 @@ public struct EnergyEntry: VehicleRecord {
     self.isFull = isFull
     self.missedPrevious = missedPrevious
     self.station = station
+    self.stationPlaceID = stationPlaceID
     self.note = note
     self.stamp = stamp
   }

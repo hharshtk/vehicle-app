@@ -26,7 +26,7 @@ extension GarageModel {
     /// Tests and screenshots start from a known garage, never from the owner's.
     ///
     /// `-garage sample`, `large`, `one` (one fill-up), `new` (only a vehicle) and `empty` live only in memory. `-garage disk` is kept between launches, and
-    /// `-reset YES` empties it first.
+    /// `-reset YES` empties it first. `-pumps` and `-location` choose what the map finds, see `StationServices`.
     private static func debugLaunch() -> GarageModel? {
       let arguments = UserDefaults.standard
       guard let garage = arguments.string(forKey: "garage"), let defaults = UserDefaults(suiteName: "debug-\(garage)") else { return nil }
@@ -35,7 +35,7 @@ extension GarageModel {
       if startsOver { defaults.removePersistentDomain(forName: "debug-\(garage)") }
 
       let context = AppContext()
-      return GarageModel(context: context, preferences: Preferences(defaults)) {
+      return GarageModel(context: context, preferences: Preferences(defaults), stations: .fromLaunchArguments) {
         if garage == "disk" {
           if startsOver { try? FileManager.default.removeItem(at: folder) }
           return try SQLiteGarageStore.open(at: folder.appending(path: "garage.sqlite"))

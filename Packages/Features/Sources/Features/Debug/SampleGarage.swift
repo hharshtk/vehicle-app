@@ -137,7 +137,13 @@ struct SampleGarage {
     _ vehicle: Vehicle, from start: CalendarDate, odometer first: Decimal, every days: Int, distance step: ClosedRange<Double>,
     economy: ClosedRange<Double>, price firstPrice: Double, partialEvery: Int
   ) {
-    let stations = vehicle.primaryEnergy == .electric ? ["Home", "Home", "Mall charger"] : ["Lake Road Fuels", "Hill Stop", "Ring Road Fuels"]
+    let stations =
+      vehicle.primaryEnergy == .electric
+      ? [Station(name: "Home"), Station(name: "Home"), Station(name: "Mall charger", placeID: "sample-mall")]
+      : [
+        Station(name: "Lake Road Fuels", placeID: "sample-lake"), Station(name: "Hill Stop", placeID: "sample-hill"),
+        Station(name: "Ring Road Fuels", placeID: "sample-ring"),
+      ]
     var (day, odometer, price, count) = (start.adding(days: 2), Double(truncating: first as NSNumber) + random.next(in: 20...90), firstPrice, 0)
     var carried = 0.0
     while day < today {
@@ -160,7 +166,7 @@ struct SampleGarage {
           vehicleID: vehicle.id, moment: moment(offset, 8 + count % 11, count * 7 % 60), odometer: distance(Decimal(odometer).rounded(0)),
           source: vehicle.primaryEnergy, quantity: Quantity(quantity, unit), unitPrice: unitPrice,
           total: Money(quantity * unitPrice, region.currency), calculatedField: .total, isFull: !isPartial,
-          station: stations[count % stations.count]))
+          station: stations[count % stations.count].name, stationPlaceID: stations[count % stations.count].placeID))
       day = day.adding(days: days + Int(random.next(in: -2...2)))
     }
   }

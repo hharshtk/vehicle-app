@@ -334,6 +334,7 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo of a receipt or a document to keep with your entry.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Keeps your documents locked until you open them.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Shows the pumps and chargers near you, only while the map is open.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -361,6 +362,7 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo of a receipt or a document to keep with your entry.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Keeps your documents locked until you open them.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Shows the pumps and chargers near you, only while the map is open.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";

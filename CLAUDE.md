@@ -52,8 +52,10 @@ Promise: **"Log a fill-up in ten seconds, and enjoy doing it."** When a decision
 - Money is integer minor units plus an ISO 4217 code, with 0, 2 or 3 decimals. Never add different currencies. Unit prices are `Decimal` with at least 3 decimals. No floating point for stored values.
 - Every record has a UUID, `createdAt`, `updatedAt` and `deletedAt`. The JSON export is always complete.
 - Sync limits: no unique constraints except the primary key, no compound keys, foreign keys use only CASCADE, SET NULL or SET DEFAULT, new columns are optional or `NOT NULL ON CONFLICT REPLACE DEFAULT …`, and nothing is renamed or removed after release.
-- Never edit a migration that has shipped; add a new one. `v1` has shipped: the owner's iPhone holds real entries in it. `UpdateTests` opens a file written by that version, and installs always update the app in place, never delete it. `SchemaTests` checks the sync rules. Tests that build a `SyncEngine` need a database file, because in-memory databases share one bookkeeping database.
+- Never edit a migration that has shipped; add a new one. `v1` and `v2` have shipped: the owner's iPhone holds real entries in them. `UpdateTests` opens files written by those versions, and installs always update the app in place, never delete it. `SchemaTests` checks the sync rules. Tests that build a `SyncEngine` need a database file, because in-memory databases share one bookkeeping database.
 - `OdometerReading` stores only manual readings and odometer replacements. Other readings stay on their entry, and `OdometerTimeline` joins them.
+- `station` is the name of a pump or charger and `stationPlaceID` its Apple Maps place ID. Save no coordinates, addresses or other map data: Apple's terms exempt only the place ID. Names and IDs of stations never go into notifications, widgets or logs.
+- The map is behind `StationSearch` and `LocationSource`. Debug builds with `-garage sample` use fixed pumps; `-pumps live` asks Apple Maps and `-location live` asks iOS. Ask for the location only when the map opens.
 - `PaymentRecord` IDs are derived from the payment and period. Do not make them random.
 - SQLiteData erases local data on iCloud sign-out unless a `SyncEngineDelegate` overrides it. Always override it.
 - Odometer readings rise with their dates. On a conflict, explain it and offer "Fix the reading" or "Odometer was replaced".

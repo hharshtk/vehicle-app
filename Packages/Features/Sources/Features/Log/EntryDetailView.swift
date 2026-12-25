@@ -93,7 +93,7 @@ struct EntryDetailView: View {
           entry.isFull ? String(localized: "Yes") : String(localized: "No")),
         Fact(String(localized: "Mileage of this tank"), economy),
         entry.missedPrevious ? Fact(String(localized: "Missed fill-up before"), String(localized: "Yes")) : nil,
-        Fact(String(localized: "Station"), entry.station),
+        Fact(StationKind(entry.source).name, entry.station),
         Fact(String(localized: "Note"), entry.note),
       ]
     case .expense(let expense, let jobs):

@@ -12,6 +12,9 @@ enum Migrations {
     migrator.registerMigration("v1") { db in
       for statement in v1 { try #sql("\(raw: statement)").execute(db) }
     }
+    migrator.registerMigration("v2") { db in
+      for statement in v2 { try #sql("\(raw: statement)").execute(db) }
+    }
     try migrator.migrate(database)
   }
 
@@ -231,5 +234,10 @@ enum Migrations {
     #"CREATE INDEX "paymentRecords_payment" ON "paymentRecords"("recurringPaymentID")"#,
     #"CREATE INDEX "paymentRecords_expense" ON "paymentRecords"("expenseID")"#,
     #"CREATE INDEX "attachments_owner" ON "attachments"("ownerID")"#,
+  ]
+
+  /// The pump of a fill-up in Apple Maps. Only the ID: Apple's terms do not allow storing other map data.
+  private static let v2: [String] = [
+    #"ALTER TABLE "energyEntries" ADD COLUMN "stationPlaceID" TEXT"#
   ]
 }

@@ -166,6 +166,7 @@ struct EnergyEntryRow: StoredRow, Identifiable {
   var createdAt: Date
   var updatedAt: Date
   var deletedAt: Date?
+  var stationPlaceID: String?
 
   init(_ entry: EnergyEntry) {
     id = entry.id
@@ -186,6 +187,7 @@ struct EnergyEntryRow: StoredRow, Identifiable {
     isFull = entry.isFull
     missedPrevious = entry.missedPrevious
     station = entry.station
+    stationPlaceID = entry.stationPlaceID
     note = entry.note
     createdAt = entry.stamp.createdAt
     updatedAt = entry.stamp.updatedAt
@@ -200,7 +202,7 @@ struct EnergyEntryRow: StoredRow, Identifiable {
       unitPrice: try DecimalText.decode(unitPrice, "unitPrice"),
       total: Money(minorUnits: totalMinorUnits, currency: Currency(currency)),
       calculatedField: try calculatedField.map { try decode($0, "calculatedField") }, isFull: isFull,
-      missedPrevious: missedPrevious, station: station, note: note,
+      missedPrevious: missedPrevious, station: station, stationPlaceID: stationPlaceID, note: note,
       stamp: Stamp(createdAt: createdAt, updatedAt: updatedAt, deletedAt: deletedAt))
   }
 }
